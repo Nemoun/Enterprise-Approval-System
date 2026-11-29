@@ -25,7 +25,10 @@ export async function api(run: () => Promise<Response>) {
 
 export function checkOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  const expected = process.env.APP_ORIGIN || new URL(request.url).origin;
+  // Next may normalize the request URL host. Use the HTTP Host that the browser addressed.
+  const url = new URL(request.url);
+  const host = request.headers.get("host") ?? url.host;
+  const expected = process.env.APP_ORIGIN || `${url.protocol}//${host}`;
   if (!origin || origin !== expected) throw new HttpError(403, "INVALID_ORIGIN", "请求来源无效。");
 }
 
