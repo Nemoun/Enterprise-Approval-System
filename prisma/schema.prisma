@@ -19,6 +19,8 @@ model Department {
   applicants  User[]     @relation("RequestedDepartment")
   assignments UserRole[]
 
+  applications Application[]
+
   @@map("departments")
 }
 
@@ -58,6 +60,12 @@ model User {
   auditLogs             AuditLog[]
   createdAt             DateTime      @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  applications        Application[]
+  approvalAssignments ProcessAssignment[]
+  approvalRecords     ApprovalRecord[]
+  notifications       Notification[]
+  configs             SystemConfig[]
 
   @@map("users")
 }
@@ -127,4 +135,165 @@ model AuditLog {
   createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   @@map("audit_logs")
+}
+
+enum ApplicationStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum StepStatus {
+  WAITING
+  PENDING
+  APPROVED
+  REJECTED
+  SKIPPED
+}
+
+enum MergeRule {
+  SINGLE
+  ANY
+}
+
+model Application {
+  id               BigInt            @id @default(autoincrement())
+  applicationNo    String            @unique @map("application_no") @db.VarChar(30)
+  type             String            @db.VarChar(20)
+  title            String            @db.VarChar(100)
+  applicantId      BigInt            @map("applicant_id")
+  applicant        User              @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+  departmentId     BigInt            @map("department_id")
+  department       Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  status           ApplicationStatus @default(DRAFT)
+  totalAmountCents BigInt            @map("total_amount_cents")
+  currentNodeSeq   Int?              @map("current_node_seq")
+  snapshot         Json?
+  parentId         BigInt?           @unique @map("parent_id")
+  parent           Application?      @relation("Reapplication", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  replacement      Application?      @relation("Reapplication")
+  versionNo        Int               @default(1) @map("version_no")
+  revision         Int               @default(0)
+  submittedAt      DateTime?         @map("submitted_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  travel           TravelRequest?
+  process          ProcessInstance?
+  records          ApprovalRecord[]
+  notifications    Notification[]
+
+  @@index([applicantId, status])
+  @@index([departmentId, status])
+  @@map("applications")
+}
+
+model TravelRequest {
+  applicationId BigInt      @id @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  origin        String      @db.VarChar(100)
+  destination   String      @db.VarChar(100)
+  startTime     DateTime    @map("start_time")
+  endTime       DateTime    @map("end_time")
+  purpose       String      @db.Text
+  companions    String?     @db.VarChar(500)
+  transport     String?     @db.VarChar(50)
+  budgetCents   BigInt      @map("budget_cents")
+  durationDays  Int         @map("duration_days")
+  durationBasis String      @map("duration_basis") @db.VarChar(20)
+
+  @@map("travel_requests")
+}
+
+model ProcessInstance {
+  id            BigInt            @id @default(autoincrement())
+  applicationId BigInt            @unique @map("application_id")
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  status        ApplicationStatus
+  startedAt     DateTime          @map("started_at")
+  finishedAt    DateTime?         @map("finished_at")
+  nodes         ProcessNode[]
+
+  @@map("process_instances")
+}
+
+model ProcessNode {
+  id          BigInt              @id @default(autoincrement())
+  processId   BigInt              @map("process_instance_id")
+  process     ProcessInstance     @relation(fields: [processId], references: [id], onDelete: Restrict)
+  seq         Int
+  name        String              @db.VarChar(100)
+  mergeRule   MergeRule           @map("merge_rule")
+  status      StepStatus          @default(WAITING)
+  activatedAt DateTime?           @map("activated_at")
+  actedAt     DateTime?           @map("acted_at")
+  assignments ProcessAssignment[]
+
+  @@unique([processId, seq])
+  @@map("process_instance_nodes")
+}
+
+model ProcessAssignment {
+  id           BigInt      @id @default(autoincrement())
+  nodeId       BigInt      @map("node_id")
+  node         ProcessNode @relation(fields: [nodeId], references: [id], onDelete: Restrict)
+  assigneeId   BigInt      @map("assignee_user_id")
+  assignee     User        @relation(fields: [assigneeId], references: [id], onDelete: Restrict)
+  assigneeName String      @map("assignee_name") @db.VarChar(50)
+  status       StepStatus  @default(WAITING)
+  comment      String?     @db.VarChar(500)
+  actedAt      DateTime?   @map("acted_at")
+
+  @@unique([nodeId, assigneeId])
+  @@index([assigneeId, status])
+  @@map("process_instance_assignments")
+}
+
+model ApprovalRecord {
+  id            BigInt            @id @default(autoincrement())
+  applicationId BigInt            @map("application_id")
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  versionNo     Int               @map("version_no")
+  nodeSeq       Int?              @map("node_seq")
+  actorId       BigInt            @map("actor_id")
+  actor         User              @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  actorName     String            @map("actor_name") @db.VarChar(50)
+  action        String            @db.VarChar(20)
+  comment       String?           @db.VarChar(500)
+  result        ApplicationStatus
+  createdAt     DateTime          @default(now()) @map("created_at")
+
+  @@index([applicationId, id])
+  @@map("approval_records")
+}
+
+model Notification {
+  id            BigInt      @id @default(autoincrement())
+  userId        BigInt      @map("user_id")
+  user          User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  type          String      @db.VarChar(30)
+  title         String      @db.VarChar(100)
+  applicationId BigInt      @map("application_id")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  eventKey      String      @map("event_key") @db.VarChar(100)
+  isRead        Boolean     @default(false) @map("is_read")
+  readAt        DateTime?   @map("read_at")
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  @@unique([userId, eventKey])
+  @@index([userId, isRead, id])
+  @@map("notifications")
+}
+
+model SystemConfig {
+  id          BigInt   @id @default(autoincrement())
+  key         String   @unique @db.VarChar(50)
+  value       String   @db.VarChar(255)
+  description String?  @db.VarChar(255)
+  updatedBy   BigInt?  @map("updated_by")
+  updater     User?    @relation(fields: [updatedBy], references: [id], onDelete: Restrict)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("system_configs")
 }

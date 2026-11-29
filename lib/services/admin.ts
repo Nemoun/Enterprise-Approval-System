@@ -157,3 +157,16 @@ export async function changeGrant(actorId: string, input: z.infer<typeof grant> 
     await audit(tx, actor, "GRANT", row.id, "GRANT", { userId: input.userId, permission: input.permission, scope: input.scope, expiresAt: input.expiresAt ?? null });
   }, userId);
 }
+
+export async function updateTravelThreshold(actorId: string, cents: bigint, key: string) {
+  return asAdmin(actorId, async (tx, actor) => {
+    const previous = await tx.systemConfig.findUnique({ where: { key } });
+    const value = String(cents);
+    const row = await tx.systemConfig.upsert({
+      where: { key },
+      create: { key, value, updatedBy: actor },
+      update: { value, updatedBy: actor },
+    });
+    await audit(tx, actor, "CONFIG", row.id, "UPDATE", { key, from: previous?.value ?? null, to: value });
+  });
+}

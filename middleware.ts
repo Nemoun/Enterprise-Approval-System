@@ -8,4 +8,4 @@ export function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/dashboard/:path*", "/profile/:path*", "/admin/:path*"] };
+export const config = { matcher: ["/dashboard/:path*", "/profile/:path*", "/admin/:path*", "/applications/:path*", "/todos/:path*", "/done/:path*", "/notifications/:path*"] };

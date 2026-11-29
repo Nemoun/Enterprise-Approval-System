@@ -13,6 +13,11 @@ async function seed() {
   ];
 
   await db.$transaction([
+    db.systemConfig.upsert({
+      where: { key: "TRAVEL_HIGH_AMOUNT_CENTS" },
+      create: { key: "TRAVEL_HIGH_AMOUNT_CENTS", value: "500000", description: "差旅企业终审阈值（分）" },
+      update: {},
+    }),
     ...departments.map((name) =>
       db.department.upsert({ where: { name }, create: { name }, update: {} }),
     ),

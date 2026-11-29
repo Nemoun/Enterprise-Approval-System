@@ -4,6 +4,8 @@ import { AccountForm } from "@/components/accounts/AccountForm";
 import { currentActor } from "@/lib/auth";
 import { hasRole } from "@/lib/rbac";
 import { permissionCodes } from "@/lib/schemas/accounts";
+import { formatCents } from "@/lib/schemas/travel";
+import { threshold } from "@/lib/services/workflow";
 import { listGrants, listRoles, listUsers } from "@/lib/services/admin";
 import { departmentOptions } from "@/lib/services/users";
 
@@ -32,9 +34,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!hasRole(actor, "ADMIN")) redirect("/dashboard");
   const queryPage = Number((await searchParams).page ?? 1);
   const page = Number.isSafeInteger(queryPage) && queryPage > 0 && queryPage < 1_000_000 ? queryPage : 1;
-  const [users, departments, roles, grants] = await Promise.all([listUsers(page, 20), departmentOptions(), listRoles(), listGrants()]);
+  const [users, departments, roles, grants, travelThreshold] = await Promise.all([listUsers(page, 20), departmentOptions(), listRoles(), listGrants(), threshold()]);
   return <div className="space-y-5">
     <h1 className="text-2xl font-semibold">组织管理</h1>
+    <section className="account-panel space-y-3">
+      <h2 className="text-lg font-semibold">差旅审批设置</h2>
+      <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存阈值" compact key={String(travelThreshold)}>
+        <label className="account-field">企业终审阈值（元）<input name="travelThreshold" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={formatCents(travelThreshold)} /></label>
+      </AccountForm>
+      <p className="text-sm text-slate-600">预算达到该金额时进入企业终审，设置在下一次提交时生效。</p>
+    </section>
     <section className="account-panel space-y-4">
       <h2 className="text-lg font-semibold">用户与角色分配</h2>
       {users.list.length === 0 && <p>本页暂无用户。</p>}

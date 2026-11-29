@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import type { ZodType } from "zod";
+import { id } from "@/lib/schemas/accounts";
 
 export class HttpError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -43,4 +44,10 @@ export async function readJson<T>(request: Request, schema: ZodType<T>) {
     throw new HttpError(400, "INVALID_INPUT", field ? `请检查字段 ${String(field)} 的格式。` : "提交内容含有无效字段。");
   }
   return result.data;
+}
+
+export async function routeId(context: { params: Promise<{ id: string }> }) {
+  const parsed = id.safeParse((await context.params).id);
+  if (!parsed.success) throw new HttpError(404, "NOT_FOUND", "找不到对应记录。");
+  return parsed.data;
 }

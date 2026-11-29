@@ -4,20 +4,22 @@ import type { FormEvent, ReactNode } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function AccountForm({ endpoint, method = "POST", label, children, next, compact = false }: {
+export function AccountForm({ endpoint, method = "POST", label, children, next, compact = false, nextWithId = false, confirmation }: {
   endpoint: string;
   method?: string;
   label: string;
   children?: ReactNode;
   next?: string;
   compact?: boolean;
+  nextWithId?: boolean;
+  confirmation?: string;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || (confirmation && !window.confirm(confirmation))) return;
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     if (data.departmentId === "") delete data.departmentId;
@@ -34,7 +36,7 @@ export function AccountForm({ endpoint, method = "POST", label, children, next, 
       }
       const body = response.status === 204 ? null : await response.json();
       if (body?.signedOut) router.push("/login");
-      else if (next) router.push(next);
+      else if (next) router.push(nextWithId ? `${next}/${body.id}` : next);
       else {
         form.reset();
         setFeedback({ error: false, text: "操作成功。" });

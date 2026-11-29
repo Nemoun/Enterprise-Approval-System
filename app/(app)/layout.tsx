@@ -14,6 +14,10 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
         <Link href="/dashboard" className="font-semibold">企业审批系统</Link>
         <nav aria-label="工作台导航" className="flex flex-wrap items-center gap-4 text-sm text-teal-900">
           <Link href="/dashboard">工作台</Link>
+          <Link href="/applications">差旅申请</Link>
+          <Link href="/todos">待办</Link>
+          <Link href="/done">已办</Link>
+          <Link href="/notifications">通知</Link>
           <Link href="/profile">个人资料</Link>
           {hasRole(actor, "ADMIN") && <Link href="/admin">组织管理</Link>}
           <AccountForm endpoint="/api/auth/logout" label="退出" next="/login" compact />
