@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+.env*
+!.env.example
+uploads/
+*.log
+coverage/
+playwright-report/
+test-results/
+android/.gradle/
+android/local.properties
+android/**/build/
+.DS_Store
+*.[pP][dD][fF]

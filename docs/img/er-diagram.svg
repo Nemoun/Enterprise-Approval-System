@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 420" font-family="'Microsoft YaHei','PingFang SC',sans-serif">
+  <style>
+    .box { stroke-width: 1.4; }
+    .name { font-size: 12px; font-weight: bold; fill: #222; text-anchor: middle; }
+    .sub { font-size: 9px; fill: #888; text-anchor: middle; }
+    .cap { font-size: 11px; font-weight: bold; fill: #555; }
+    .lbl { font-size: 9px; fill: #888; }
+    .line { stroke: #667; stroke-width: 1; fill: none; }
+  </style>
+
+  <!-- ================= A 组 ================= -->
+  <text class="cap" x="40" y="52">A 组织与权限 (7)</text>
+  <g>
+    <rect class="box" x="40" y="60" width="176" height="28" rx="4" fill="#E8F0FE" stroke="#4285F4"/>
+    <text class="name" x="128" y="76">departments</text>
+    <text class="sub" x="128" y="85">部门</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="96" width="176" height="28" rx="4" fill="#E8F0FE" stroke="#4285F4"/>
+    <text class="name" x="128" y="112">users</text>
+    <text class="sub" x="128" y="121">requested_dept · status</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="132" width="176" height="28" rx="4" fill="#E8F0FE" stroke="#4285F4"/>
+    <text class="name" x="128" y="148">user_roles</text>
+    <text class="sub" x="128" y="157">一人多角色 · revoked_at</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="168" width="176" height="28" rx="4" fill="#E8F0FE" stroke="#4285F4"/>
+    <text class="name" x="128" y="184">roles</text>
+    <text class="sub" x="128" y="193">员工/负责人/财务/HEAD/管理员</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="204" width="176" height="28" rx="4" fill="#E8F0FE" stroke="#4285F4"/>
+    <text class="name" x="128" y="220">sessions</text>
+    <text class="sub" x="128" y="229">HttpOnly cookie</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="240" width="176" height="28" rx="4" fill="#E8F0FE" stroke="#4285F4"/>
+    <text class="name" x="128" y="256">access_grants</text>
+    <text class="sub" x="128" y="265">另行授权 · expires/revoked_at</text>
+  </g>
+  <g>
+    <rect class="box" x="40" y="276" width="176" height="28" rx="4" fill="#E8F0FE" stroke="#4285F4"/>
+    <text class="name" x="128" y="292">system_configs</text>
+    <text class="sub" x="128" y="301">阈值/限额 · key UNIQUE</text>
+  </g>
+
+  <!-- ================= B 组 ================= -->
+  <text class="cap" x="300" y="52">B 流程模板 (3)</text>
+  <g>
+    <rect class="box" x="300" y="60" width="176" height="28" rx="4" fill="#E6F4EA" stroke="#34A853"/>
+    <text class="name" x="388" y="76">process_templates</text>
+    <text class="sub" x="388" y="85">ENABLED/DISABLED · current_version_id</text>
+  </g>
+  <g>
+    <rect class="box" x="300" y="96" width="176" height="28" rx="4" fill="#E6F4EA" stroke="#34A853"/>
+    <text class="name" x="388" y="112">template_versions</text>
+    <text class="sub" x="388" y="121">DRAFT/PUBLISHED/ARCHIVED</text>
+  </g>
+  <g>
+    <rect class="box" x="300" y="132" width="176" height="28" rx="4" fill="#E6F4EA" stroke="#34A853"/>
+    <text class="name" x="388" y="148">template_nodes</text>
+    <text class="sub" x="388" y="157">seq · merge_rule · assignee_rule</text>
+  </g>
+
+  <!-- ================= C 组 ================= -->
+  <text class="cap" x="560" y="52">C 申请与业务明细 (9)</text>
+  <text class="cap" x="820" y="52">C（明细与绑定）</text>
+  <g>
+    <rect class="box" x="560" y="60" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="648" y="76">applications</text>
+    <text class="sub" x="648" y="85">form_data · snapshot · parent_id</text>
+  </g>
+  <g>
+    <rect class="box" x="820" y="60" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="908" y="76">purchase_requests</text>
+    <text class="sub" x="908" y="85">chosen_supplier_id · 总额口径</text>
+  </g>
+  <g>
+    <rect class="box" x="820" y="96" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="908" y="112">purchase_items</text>
+    <text class="sub" x="908" y="121">明细合计（路由口径）</text>
+  </g>
+  <g>
+    <rect class="box" x="820" y="132" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="908" y="148">supplier_quotes</text>
+    <text class="sub" x="908" y="157">≥2 家；单一来源 1 条+理由</text>
+  </g>
+  <g>
+    <rect class="box" x="820" y="168" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="908" y="184">travel_requests</text>
+    <text class="sub" x="908" y="193">差旅明细 · 预算</text>
+  </g>
+  <g>
+    <rect class="box" x="820" y="204" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="908" y="220">expense_requests</text>
+    <text class="sub" x="908" y="229">关联已批准差旅/采购</text>
+  </g>
+  <g>
+    <rect class="box" x="820" y="240" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="908" y="256">expense_items</text>
+    <text class="sub" x="908" y="265">报销明细</text>
+  </g>
+  <g>
+    <rect class="box" x="820" y="276" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="908" y="292">expense_types</text>
+    <text class="sub" x="908" y="301">费用类别</text>
+  </g>
+  <g>
+    <rect class="box" x="820" y="312" width="176" height="28" rx="4" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="908" y="328">file_links</text>
+    <text class="sub" x="908" y="337">(application_id, file_id) UNIQUE</text>
+  </g>
+
+  <!-- ================= D 组 ================= -->
+  <text class="cap" x="560" y="124">D 流程实例与审批 (4)</text>
+  <g>
+    <rect class="box" x="560" y="132" width="176" height="28" rx="4" fill="#FCE8E6" stroke="#EA4335"/>
+    <text class="name" x="648" y="148">process_instances</text>
+    <text class="sub" x="648" y="157">application_id UNIQUE</text>
+  </g>
+  <g>
+    <rect class="box" x="560" y="168" width="176" height="28" rx="4" fill="#FCE8E6" stroke="#EA4335"/>
+    <text class="name" x="648" y="184">process_instance_nodes</text>
+    <text class="sub" x="648" y="193">WAITING→PENDING…</text>
+  </g>
+  <g>
+    <rect class="box" x="560" y="204" width="176" height="28" rx="4" fill="#FCE8E6" stroke="#EA4335"/>
+    <text class="name" x="648" y="220">process_instance_assignments</text>
+    <text class="sub" x="648" y="229">(node_id, assignee_user_id) UNIQUE</text>
+  </g>
+  <g>
+    <rect class="box" x="560" y="240" width="176" height="28" rx="4" fill="#FCE8E6" stroke="#EA4335"/>
+    <text class="name" x="648" y="256">approval_records</text>
+    <text class="sub" x="648" y="265">追加留痕 · 只授 INSERT/SELECT</text>
+  </g>
+
+  <!-- ================= E 组 ================= -->
+  <text class="cap" x="300" y="294">E 文件/通知/审计 (3)</text>
+  <g>
+    <rect class="box" x="300" y="300" width="176" height="28" rx="4" fill="#F3E8FD" stroke="#9334E6"/>
+    <text class="name" x="388" y="316">files</text>
+    <text class="sub" x="388" y="325">kind=RECEIPT/ATTACHMENT · sha256</text>
+  </g>
+  <g>
+    <rect class="box" x="300" y="336" width="176" height="28" rx="4" fill="#F3E8FD" stroke="#9334E6"/>
+    <text class="name" x="388" y="352">notifications</text>
+    <text class="sub" x="388" y="361">(user_id, event_key) UNIQUE</text>
+  </g>
+  <g>
+    <rect class="box" x="300" y="372" width="176" height="28" rx="4" fill="#F3E8FD" stroke="#9334E6"/>
+    <text class="name" x="388" y="388">audit_logs</text>
+    <text class="sub" x="388" y="397">管理员留痕 · target_type 含 GRANT</text>
+  </g>
+
+  <!-- ================= 关系线（仅画主要关系） ================= -->
+  <g class="line">
+    <!-- A 组内部 -->
+    <path d="M128,88 L128,96"/><text class="lbl" x="134" y="94">1:N</text>
+    <path d="M128,124 L128,132"/><text class="lbl" x="134" y="130">1:N</text>
+    <path d="M128,168 L128,160"/><text class="lbl" x="134" y="162">N:1</text>
+    <path d="M40,110 L24,110 L24,218 L40,218"/><text class="lbl" x="30" y="212">1:N</text>
+    <path d="M216,106 L240,106 L240,254 L216,254"/><text class="lbl" x="246" y="182">user_id · granted_by</text>
+    <path d="M48,124 L8,124 L8,386 L300,386"/><text class="lbl" x="14" y="300">1:N</text>
+    <path d="M40,116 L16,116 L16,314 L300,314"/><text class="lbl" x="22" y="240">1:N</text>
+
+    <!-- B 组 -->
+    <path d="M388,88 L388,96"/><text class="lbl" x="394" y="94">1:N</text>
+    <path d="M476,74 L494,74 L494,146 L476,146"/><text class="lbl" x="498" y="112">1:N</text>
+
+    <!-- users → 各业务 -->
+    <path d="M216,112 L232,112 L232,44 L648,44 L648,60"/><text class="lbl" x="440" y="40">1:N</text>
+    <path d="M476,110 L518,110 L518,74 L560,74"/><text class="lbl" x="524" y="70">1:N</text>
+    <path d="M216,118 L232,118 L232,218 L560,218"/><text class="lbl" x="238" y="170">1:N</text>
+    <path d="M216,116 L244,116 L244,254 L560,254"/><text class="lbl" x="250" y="190">1:N</text>
+    <path d="M216,110 L252,110 L252,350 L300,350"/><text class="lbl" x="258" y="230">1:N</text>
+
+    <!-- applications → 明细/实例/日志/通知 -->
+    <path d="M736,74 L792,74 L792,330 L820,330"/>
+    <path d="M792,74 L820,74"/><text class="lbl" x="806" y="70">1:1</text>
+    <path d="M792,182 L820,182"/><text class="lbl" x="806" y="178">1:1</text>
+    <path d="M792,218 L820,218"/><text class="lbl" x="806" y="214">1:1</text>
+    <text class="lbl" x="798" y="326">1:N</text>
+    <path d="M648,88 L648,132"/><text class="lbl" x="654" y="112">1:1</text>
+    <path d="M720,88 L760,88 L760,254 L736,254"/><text class="lbl" x="766" y="170">1:N</text>
+    <path d="M760,254 L760,350 L476,350"/><text class="lbl" x="600" y="346">1:N</text>
+
+    <!-- D 组 -->
+    <path d="M648,160 L648,168"/><text class="lbl" x="654" y="166">1:N</text>
+    <path d="M648,196 L648,204"/><text class="lbl" x="654" y="202">1:N</text>
+    <path d="M476,116 L518,116 L518,146 L560,146"/><text class="lbl" x="524" y="140">1:N</text>
+
+    <!-- C 明细内部 -->
+    <path d="M908,88 L908,96"/><text class="lbl" x="914" y="94">1:N</text>
+    <path d="M996,74 L1016,74 L1016,146 L996,146"/><text class="lbl" x="1022" y="112">1:N</text>
+    <path d="M908,232 L908,240"/><text class="lbl" x="914" y="238">1:N</text>
+    <path d="M908,276 L908,268"/><text class="lbl" x="914" y="270">1:N</text>
+
+    <!-- file_links 绑定 -->
+    <path d="M476,314 L494,314 L494,320 L820,320"/><text class="lbl" x="640" y="316">1:N</text>
+    <path d="M996,254 L1024,254 L1024,326 L996,326"/><text class="lbl" x="1030" y="292">1:N</text>
+    <path d="M996,146 L1016,146 L1016,318 L996,318"/><text class="lbl" x="1022" y="232">1:N</text>
+  </g>
+
+  <!-- 图例 -->
+  <text class="lbl" x="40" y="410">图例：仅画主要关系（未画的外键见 §4.1/§4.2；applications.parent_id 自关联=重提交链；1=一，N=多；删除策略见 §4.3）</text>
+</svg>

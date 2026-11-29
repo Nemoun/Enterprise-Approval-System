@@ -1,0 +1,30 @@
+import { PrismaClient } from "@prisma/client";
+
+const db = new PrismaClient();
+
+async function seed() {
+  const departments = ["研发部", "市场部", "财务部"];
+  const roles = [
+    ["EMPLOYEE", "普通员工"],
+    ["DEPT_MANAGER", "部门负责人"],
+    ["FINANCE", "财务审批人"],
+    ["HEAD", "企业负责人"],
+    ["ADMIN", "系统管理员"],
+  ];
+
+  await db.$transaction([
+    ...departments.map((name) =>
+      db.department.upsert({ where: { name }, create: { name }, update: {} }),
+    ),
+    ...roles.map(([code, name]) =>
+      db.role.upsert({ where: { code }, create: { code, name }, update: {} }),
+    ),
+  ]);
+}
+
+seed()
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => db.$disconnect());

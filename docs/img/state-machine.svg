@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" font-family="'Microsoft YaHei','PingFang SC',sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#667"/>
+    </marker>
+  </defs>
+  <style>
+    .st { stroke-width: 1.6; }
+    .name { font-size: 14px; font-weight: bold; fill: #222; text-anchor: middle; }
+    .sub { font-size: 9px; fill: #888; text-anchor: middle; }
+    .lbl { font-size: 9.5px; fill: #555; text-anchor: middle; }
+    .line { stroke: #667; stroke-width: 1.4; fill: none; }
+    .dash { stroke-dasharray: 6,4; }
+  </style>
+
+  <text class="name" x="380" y="24" font-size="16px">申请状态机</text>
+
+  <!-- 状态 -->
+  <g>
+    <rect class="st" x="300" y="40" width="160" height="50" rx="10" fill="#F1F3F4" stroke="#5F6368"/>
+    <text class="name" x="380" y="62">DRAFT 草稿</text>
+    <text class="sub" x="380" y="78">编辑/删除/提交</text>
+  </g>
+  <g>
+    <rect class="st" x="300" y="180" width="160" height="50" rx="10" fill="#E8F0FE" stroke="#4285F4"/>
+    <text class="name" x="380" y="202">PENDING 审批中</text>
+    <text class="sub" x="380" y="218">当前节点可操作，其余 WAITING</text>
+  </g>
+  <g>
+    <rect class="st" x="560" y="180" width="160" height="50" rx="10" fill="#E6F4EA" stroke="#34A853"/>
+    <text class="name" x="640" y="202">APPROVED 已通过</text>
+    <text class="sub" x="640" y="218">授权用户查询/下载</text>
+  </g>
+  <g>
+    <rect class="st" x="80" y="300" width="160" height="50" rx="10" fill="#FCE8E6" stroke="#EA4335"/>
+    <text class="name" x="160" y="322">REJECTED 已驳回</text>
+    <text class="sub" x="160" y="338">查询理由，可复制重提交</text>
+  </g>
+  <g>
+    <rect class="st" x="520" y="300" width="160" height="50" rx="10" fill="#FEF7E0" stroke="#F9AB00"/>
+    <text class="name" x="600" y="322">WITHDRAWN 已撤回</text>
+    <text class="sub" x="600" y="338">待办失效，可复制重提交</text>
+  </g>
+
+  <!-- 流转 -->
+  <g class="line" marker-end="url(#arrow)">
+    <path d="M380,90 L380,180"/><text class="lbl" x="388" y="138">提交：生成实例 + 快照</text>
+    <path d="M460,195 C505,195 505,165 460,165"/><text class="lbl" x="505" y="184" text-anchor="start">批准（非末节点）→ 下一节点 PENDING</text>
+    <path d="M460,205 L560,205"/><text class="lbl" x="510" y="199">批准（末节点）</text>
+    <path d="M300,205 L240,205 L240,325"/><text class="lbl" x="246" y="252">驳回（必填理由）</text>
+    <path d="M460,205 L600,205 L600,300"/><text class="lbl" x="606" y="256">申请人撤回</text>
+  </g>
+  <g class="line dash" marker-end="url(#arrow)">
+    <path d="M160,300 L160,65 L300,65"/><text class="lbl" x="232" y="58">复制重提交（新申请行 + parent_id）</text>
+    <path d="M600,300 L600,65 L460,65"/><text class="lbl" x="606" y="216" text-anchor="start">复制重提交</text>
+  </g>
+
+  <text class="sub" x="380" y="392">节点/待办内部状态：WAITING → PENDING → APPROVED/REJECTED/SKIPPED（顺序推进，见 §6.1）　|　实线=审批流转，虚线=复制重提交</text>
+</svg>

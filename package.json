@@ -1,0 +1,35 @@
+{
+  "name": "enterprise-approval-system",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0 <23"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "node --experimental-strip-types prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.x",
+    "next": "15.5.x",
+    "react": "19.x",
+    "react-dom": "19.x",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.x",
+    "@types/react": "19.x",
+    "@types/react-dom": "19.x",
+    "autoprefixer": "10.x",
+    "postcss": "8.x",
+    "prisma": "6.19.x",
+    "tailwindcss": "3.4.x",
+    "typescript": "5.9.x"
+  }
+}
