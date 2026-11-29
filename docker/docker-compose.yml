@@ -41,6 +41,7 @@ services:
       target: app
     environment:
       <<: *app-env
+      SESSION_COOKIE_SECURE: "false"
       UPLOAD_DIR: /app/uploads
       SMTP_HOST: mailpit
       SMTP_PORT: 1025

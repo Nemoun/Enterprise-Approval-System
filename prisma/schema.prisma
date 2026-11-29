@@ -15,6 +15,10 @@ model Department {
   children  Department[] @relation("DepartmentHierarchy")
   createdAt DateTime     @default(now()) @map("created_at") @db.DateTime(3)
 
+  members     User[]     @relation("DepartmentMembers")
+  applicants  User[]     @relation("RequestedDepartment")
+  assignments UserRole[]
+
   @@map("departments")
 }
 
@@ -24,5 +28,103 @@ model Role {
   name        String  @db.VarChar(50)
   description String? @db.VarChar(255)
 
+  assignments UserRole[]
+
   @@map("roles")
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+}
+
+model User {
+  id                    BigInt        @id @default(autoincrement())
+  username              String        @unique @db.VarChar(50)
+  name                  String        @db.VarChar(50)
+  email                 String        @unique @db.VarChar(100)
+  passwordHash          String        @map("password_hash") @db.VarChar(255)
+  status                UserStatus    @default(PENDING)
+  requestedDepartmentId BigInt?       @map("requested_department_id")
+  requestedDepartment   Department?   @relation("RequestedDepartment", fields: [requestedDepartmentId], references: [id], onDelete: Restrict)
+  departmentId          BigInt?       @map("department_id")
+  department            Department?   @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: Restrict)
+  roles                 UserRole[]    @relation("RoleRecipient")
+  rolesGranted          UserRole[]    @relation("RoleGrantor")
+  grants                AccessGrant[] @relation("GrantRecipient")
+  grantsIssued          AccessGrant[] @relation("GrantIssuer")
+  sessions              Session[]
+  auditLogs             AuditLog[]
+  createdAt             DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("users")
+}
+
+model UserRole {
+  id           BigInt      @id @default(autoincrement())
+  userId       BigInt      @map("user_id")
+  user         User        @relation("RoleRecipient", fields: [userId], references: [id], onDelete: Restrict)
+  roleId       BigInt      @map("role_id")
+  role         Role        @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  departmentId BigInt?     @map("department_id")
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  grantedBy    BigInt?     @map("granted_by")
+  grantor      User?       @relation("RoleGrantor", fields: [grantedBy], references: [id], onDelete: Restrict)
+  grantedAt    DateTime    @default(now()) @map("granted_at") @db.DateTime(3)
+  revokedAt    DateTime?   @map("revoked_at") @db.DateTime(3)
+
+  @@index([userId, revokedAt])
+  @@map("user_roles")
+}
+
+model Session {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model LoginThrottle {
+  username    String   @id @db.VarChar(50)
+  windowStart DateTime @map("window_start") @db.DateTime(3)
+  attempts    Int
+
+  @@index([windowStart])
+  @@map("login_throttles")
+}
+
+model AccessGrant {
+  id             BigInt    @id @default(autoincrement())
+  userId         BigInt    @map("user_id")
+  user           User      @relation("GrantRecipient", fields: [userId], references: [id], onDelete: Restrict)
+  permissionCode String    @map("permission_code") @db.VarChar(40)
+  scope          String    @db.VarChar(255)
+  grantedBy      BigInt    @map("granted_by")
+  issuer         User      @relation("GrantIssuer", fields: [grantedBy], references: [id], onDelete: Restrict)
+  grantedAt      DateTime  @default(now()) @map("granted_at") @db.DateTime(3)
+  expiresAt      DateTime? @map("expires_at") @db.DateTime(3)
+  revokedAt      DateTime? @map("revoked_at") @db.DateTime(3)
+
+  @@index([userId, revokedAt])
+  @@map("access_grants")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  operatorId BigInt   @map("operator_id")
+  operator   User     @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  targetType String   @map("target_type") @db.VarChar(30)
+  targetId   BigInt   @map("target_id")
+  action     String   @db.VarChar(30)
+  detail     Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@map("audit_logs")
 }
