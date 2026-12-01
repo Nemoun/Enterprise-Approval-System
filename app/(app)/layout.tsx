@@ -14,7 +14,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
         <Link href="/dashboard" className="font-semibold">企业审批系统</Link>
         <nav aria-label="工作台导航" className="flex flex-wrap items-center gap-4 text-sm text-teal-900">
           <Link href="/dashboard">工作台</Link>
-          <Link href="/applications">差旅申请</Link>
+          <Link href="/applications">申请管理</Link>
           <Link href="/todos">待办</Link>
           <Link href="/done">已办</Link>
           <Link href="/notifications">通知</Link>

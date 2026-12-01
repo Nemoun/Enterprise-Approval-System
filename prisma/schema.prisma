@@ -67,6 +67,8 @@ model User {
   notifications       Notification[]
   configs             SystemConfig[]
 
+  uploadedFiles StoredFile[]
+
   @@map("users")
 }
 
@@ -184,6 +186,14 @@ model Application {
   records          ApprovalRecord[]
   notifications    Notification[]
 
+  purchase       PurchaseRequest?
+  purchaseItems  PurchaseItem[]
+  supplierQuotes SupplierQuote[]
+  expense        ExpenseRequest?  @relation("ExpenseApplication")
+  linkedExpenses ExpenseRequest[] @relation("ExpenseSource")
+  expenseItems   ExpenseItem[]
+  fileLinks      FileLink[]
+
   @@index([applicantId, status])
   @@index([departmentId, status])
   @@map("applications")
@@ -296,4 +306,127 @@ model SystemConfig {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("system_configs")
+}
+
+model PurchaseRequest {
+  applicationId       BigInt         @id @map("application_id")
+  application         Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  reason              String         @db.Text
+  expectedArrivalDate DateTime       @map("expected_arrival_date") @db.Date
+  budgetCents         BigInt         @map("budget_cents")
+  project             String?        @db.VarChar(100)
+  chosenSupplierId    BigInt?        @unique @map("chosen_supplier_id")
+  chosenSupplier      SupplierQuote? @relation("ChosenSupplier", fields: [chosenSupplierId], references: [id], onDelete: SetNull)
+  choiceReason        String?        @map("choice_reason") @db.Text
+  singleSourceReason  String?        @map("single_source_reason") @db.Text
+  remark              String?        @db.Text
+
+  @@map("purchase_requests")
+}
+
+model PurchaseItem {
+  id             BigInt      @id @default(autoincrement())
+  applicationId  BigInt      @map("application_id")
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  name           String      @db.VarChar(100)
+  spec           String?     @db.VarChar(100)
+  quantity       Int
+  unit           String      @db.VarChar(20)
+  unitPriceCents BigInt      @map("unit_price_cents")
+  amountCents    BigInt      @map("amount_cents")
+
+  @@map("purchase_items")
+}
+
+model SupplierQuote {
+  id               BigInt           @id @default(autoincrement())
+  applicationId    BigInt           @map("application_id")
+  application      Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  supplierName     String           @map("supplier_name") @db.VarChar(100)
+  quoteDate        DateTime         @map("quote_date") @db.Date
+  quoteAmountCents BigInt?          @map("quote_amount_cents")
+  detail           String?          @db.Text
+  link             String?          @db.VarChar(255)
+  chosenBy         PurchaseRequest? @relation("ChosenSupplier")
+  fileLinks        FileLink[]
+
+  @@map("supplier_quotes")
+}
+
+model ExpenseRequest {
+  applicationId       BigInt       @id @map("application_id")
+  application         Application  @relation("ExpenseApplication", fields: [applicationId], references: [id], onDelete: Cascade)
+  description         String       @db.Text
+  linkedApplicationId BigInt?      @map("linked_application_id")
+  linkedApplication   Application? @relation("ExpenseSource", fields: [linkedApplicationId], references: [id], onDelete: Restrict)
+  remark              String?      @db.Text
+
+  @@map("expense_requests")
+}
+
+model ExpenseType {
+  id       BigInt        @id @default(autoincrement())
+  code     String        @unique @db.VarChar(30)
+  name     String        @db.VarChar(50)
+  isActive Boolean       @default(true) @map("is_active")
+  items    ExpenseItem[]
+
+  @@map("expense_types")
+}
+
+model ExpenseItem {
+  id              BigInt      @id @default(autoincrement())
+  applicationId   BigInt      @map("application_id")
+  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  typeId          BigInt      @map("type_id")
+  type            ExpenseType @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  occurredDate    DateTime    @map("occurred_date") @db.Date
+  purpose         String      @db.VarChar(255)
+  amountCents     BigInt      @map("amount_cents")
+  noReceipt       Boolean     @default(false) @map("no_receipt")
+  noReceiptReason String?     @map("no_receipt_reason") @db.VarChar(255)
+  fileLinks       FileLink[]
+
+  @@map("expense_items")
+}
+
+enum FileUsage {
+  EXPENSE_ITEM
+  QUOTE_ATTACHMENT
+  QUOTE_SCREENSHOT
+  GENERAL_ATTACHMENT
+}
+
+model StoredFile {
+  id         BigInt     @id @default(autoincrement())
+  kind       String     @db.VarChar(20)
+  uploaderId BigInt     @map("uploader_id")
+  uploader   User       @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+  filename   String     @db.VarChar(255)
+  storedPath String     @unique @map("stored_path") @db.VarChar(500)
+  mimeType   String     @map("mime_type") @db.VarChar(50)
+  sizeBytes  BigInt     @map("size_bytes")
+  sha256     String     @db.Char(64)
+  receiptNo  String?    @map("receipt_no") @db.VarChar(50)
+  uploadedAt DateTime   @default(now()) @map("uploaded_at")
+  links      FileLink[]
+
+  @@map("files")
+}
+
+model FileLink {
+  id              BigInt         @id @default(autoincrement())
+  applicationId   BigInt         @map("application_id")
+  application     Application    @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  fileId          BigInt         @map("file_id")
+  file            StoredFile     @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  usageType       FileUsage      @map("usage_type")
+  expenseItemId   BigInt?        @map("expense_item_id")
+  expenseItem     ExpenseItem?   @relation(fields: [expenseItemId], references: [id], onDelete: Cascade)
+  supplierQuoteId BigInt?        @map("supplier_quote_id")
+  supplierQuote   SupplierQuote? @relation(fields: [supplierQuoteId], references: [id], onDelete: Cascade)
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  @@unique([applicationId, fileId])
+  @@map("file_links")
 }

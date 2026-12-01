@@ -4,7 +4,7 @@ import type { FormEvent, ReactNode } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function AccountForm({ endpoint, method = "POST", label, children, next, compact = false, nextWithId = false, confirmation }: {
+export function AccountForm({ endpoint, method = "POST", label, children, next, compact = false, nextWithId = false, confirmation, encode, resetOnSuccess = true }: {
   endpoint: string;
   method?: string;
   label: string;
@@ -13,6 +13,8 @@ export function AccountForm({ endpoint, method = "POST", label, children, next, 
   compact?: boolean;
   nextWithId?: boolean;
   confirmation?: string;
+  encode?: (data: FormData) => unknown;
+  resetOnSuccess?: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -21,13 +23,14 @@ export function AccountForm({ endpoint, method = "POST", label, children, next, 
     event.preventDefault();
     if (pending || (confirmation && !window.confirm(confirmation))) return;
     const form = event.currentTarget;
-    const data = Object.fromEntries(new FormData(form));
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData);
     if (data.departmentId === "") delete data.departmentId;
     setFeedback(undefined);
     setPending(true);
     try {
       const response = await fetch(endpoint, {
-        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(encode ? encode(formData) : data),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
@@ -38,7 +41,7 @@ export function AccountForm({ endpoint, method = "POST", label, children, next, 
       if (body?.signedOut) router.push("/login");
       else if (next) router.push(nextWithId ? `${next}/${body.id}` : next);
       else {
-        form.reset();
+        if (resetOnSuccess) form.reset();
         setFeedback({ error: false, text: "操作成功。" });
       }
       router.refresh();

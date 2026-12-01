@@ -23,7 +23,7 @@ export const travelDraft = z.strictObject({
 export const approval = z.strictObject({ comment: z.string().trim().max(500).optional() });
 export const rejection = z.strictObject({ comment: z.string().trim().min(1).max(500) });
 export const withdrawal = z.strictObject({ revision: z.coerce.number<string>().int().min(0).max(2147483647) });
-export const thresholdChange = z.strictObject({ travelThreshold: budget });
+export const thresholdChange = z.union([z.strictObject({ travelThreshold: budget }), z.strictObject({ purchaseThreshold: budget })]);
 
 export function toCents(amount: string) {
   const [whole, fraction = ""] = amount.split(".");

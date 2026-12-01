@@ -12,7 +12,19 @@ async function seed() {
     ["ADMIN", "系统管理员"],
   ];
 
+  const expenseTypes = [
+    ["TRANSPORT", "交通"], ["LODGING", "住宿"], ["MEALS", "餐饮"], ["OFFICE", "办公"], ["OTHER", "其他"],
+  ];
+
   await db.$transaction([
+    ...expenseTypes.map(([code, name]) =>
+      db.expenseType.upsert({ where: { code }, create: { code, name }, update: {} }),
+    ),
+    db.systemConfig.upsert({
+      where: { key: "PURCHASE_HIGH_AMOUNT_CENTS" },
+      create: { key: "PURCHASE_HIGH_AMOUNT_CENTS", value: "500000", description: "采购企业终审阈值（分）" },
+      update: {},
+    }),
     db.systemConfig.upsert({
       where: { key: "TRAVEL_HIGH_AMOUNT_CENTS" },
       create: { key: "TRAVEL_HIGH_AMOUNT_CENTS", value: "500000", description: "差旅企业终审阈值（分）" },

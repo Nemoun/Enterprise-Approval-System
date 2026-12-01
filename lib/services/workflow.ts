@@ -3,7 +3,9 @@ import type { ApplicationStatus, Prisma } from "@prisma/client";
 import { currentTokenHash } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
+import { applicationType, defaultPurchaseThresholdCents, purchaseThresholdKey } from "@/lib/schemas/finance";
 import { defaultTravelThresholdCents, travelThresholdKey } from "@/lib/schemas/travel";
+import { financeSubmissionTotal } from "@/lib/services/finance";
 import { notify } from "@/lib/services/notifications";
 import { assertLiveSession, lockUsers } from "@/lib/services/users";
 
@@ -45,12 +47,14 @@ export function employeeDepartment(actor: Awaited<ReturnType<typeof activeUser>>
   return actor.department;
 }
 
-export async function threshold(tx: Pick<Transaction, "systemConfig"> = db) {
-  const config = await tx.systemConfig.findUnique({ where: { key: travelThresholdKey } });
-  return BigInt(config?.value ?? defaultTravelThresholdCents);
+export async function threshold(tx: Pick<Transaction, "systemConfig"> = db, type: "TRAVEL" | "PURCHASE" = "TRAVEL") {
+  const key = type === "TRAVEL" ? travelThresholdKey : purchaseThresholdKey;
+  const fallback = type === "TRAVEL" ? defaultTravelThresholdCents : defaultPurchaseThresholdCents;
+  const config = await tx.systemConfig.findUnique({ where: { key } });
+  return BigInt(config?.value ?? fallback);
 }
 
-async function travelPath(tx: Transaction, applicantId: bigint, departmentId: bigint, high: boolean) {
+async function approvalPath(tx: Transaction, applicantId: bigint, departmentId: bigint, high: boolean) {
   const roles = await tx.userRole.findMany({
     where: {
       revokedAt: null, userId: { not: applicantId }, user: { status: "ACTIVE" },
@@ -91,23 +95,24 @@ function record(tx: Transaction, application: { id: bigint; versionNo: number },
   } });
 }
 
-export async function submitTravel(actorId: string, id: string) {
+export async function submitApplication(actorId: string, id: string) {
   return withApplication(actorId, BigInt(id), async (tx, actor) => {
     const app = await tx.application.findUnique({ where: { id: BigInt(id) }, include: { travel: true } });
-    if (!app || app.applicantId !== actor.id || app.type !== "TRAVEL") missing();
+    if (!app || app.applicantId !== actor.id || !applicationType.safeParse(app.type).success) missing();
     if (app.status !== "DRAFT") conflict();
     const department = employeeDepartment(actor);
     const details = app.travel;
-    if (!details || details.endTime < details.startTime || details.budgetCents < 0n) {
+    if (app.type === "TRAVEL" && (!details || details.endTime < details.startTime || details.budgetCents < 0n)) {
       throw new HttpError(400, "INVALID_TRAVEL", "请校验差旅时间和预算后重新提交。");
     }
-    const limit = await threshold(tx);
-    const high = details.budgetCents >= limit;
-    const steps = await travelPath(tx, actor.id, department.id, high);
+    const amount = app.type === "TRAVEL" ? details!.budgetCents : await financeSubmissionTotal(tx, app);
+    const limit = app.type === "EXPENSE" ? null : await threshold(tx, app.type === "PURCHASE" ? "PURCHASE" : "TRAVEL");
+    const high = limit === null || amount >= limit;
+    const steps = await approvalPath(tx, actor.id, department.id, high);
     const now = new Date();
     const snapshot = {
       applicantName: actor.name, departmentName: department.name, departmentId: String(department.id),
-      thresholdCents: String(limit), budgetCents: String(details.budgetCents), requiresHead: high, comparator: ">=",
+      thresholdCents: limit === null ? null : String(limit), budgetCents: String(amount), requiresHead: high, comparator: limit === null ? null : ">=",
       steps: steps.map(({ assignees, ...step }) => ({ ...step, assignees: assignees.map((user) => ({
         id: String(user.id), name: user.name, departmentName: user.department?.name ?? null,
       })) })),
@@ -123,12 +128,12 @@ export async function submitTravel(actorId: string, id: string) {
       })) },
     } });
     const updated = await tx.application.updateMany({ where: { id: app.id, status: "DRAFT", revision: app.revision }, data: {
-      status: "PENDING", totalAmountCents: details.budgetCents, departmentId: department.id,
+      status: "PENDING", totalAmountCents: amount, departmentId: department.id,
       submittedAt: now, currentNodeSeq: 1, snapshot, revision: { increment: 1 },
     } });
     if (!updated.count) conflict();
     await record(tx, app, actor, "SUBMIT", "PENDING", null);
-    await notify(tx, app.id, steps[0].assignees.map((user) => user.id), "TODO", "node:1");
+    await notify(tx, app.id, steps[0].assignees.map((user) => user.id), "TODO", "node:1", app.type);
   });
 }
 
@@ -186,13 +191,13 @@ export async function actOnAssignment(actorId: string, assignmentId: string, app
           await tx.processNode.update({ where: { id: next.id }, data: { status: "PENDING", activatedAt: now } });
           await tx.processAssignment.updateMany({ where: { nodeId: next.id, status: "WAITING" }, data: { status: "PENDING" } });
           currentNodeSeq = next.seq;
-          await notify(tx, app.id, next.assignments.map(({ assigneeId }) => assigneeId), "TODO", `node:${next.seq}`);
+          await notify(tx, app.id, next.assignments.map(({ assigneeId }) => assigneeId), "TODO", `node:${next.seq}`, app.type);
         } else result = "APPROVED";
       }
       if (result !== "PENDING") {
         currentNodeSeq = null;
         await finish(tx, node.processId, result, now);
-        await notify(tx, app.id, [app.applicantId], result, "result");
+        await notify(tx, app.id, [app.applicantId], result, "result", app.type);
       }
     }
     const updated = await tx.application.updateMany({
@@ -208,7 +213,7 @@ export async function withdraw(actorId: string, id: string, revision: number) {
   const appId = BigInt(id);
   return withApplication(actorId, appId, async (tx, actor) => {
     const app = await tx.application.findUnique({ where: { id: appId }, include: { process: true } });
-    if (!app || app.applicantId !== actor.id || app.type !== "TRAVEL") missing();
+    if (!app || app.applicantId !== actor.id || !applicationType.safeParse(app.type).success) missing();
     if (app.status !== "PENDING" || !app.process || app.revision !== revision) conflict();
     const recipients = await tx.processAssignment.findMany({
       where: { status: "PENDING", node: { processId: app.process.id, seq: app.currentNodeSeq ?? 0 } }, select: { assigneeId: true },
@@ -220,6 +225,6 @@ export async function withdraw(actorId: string, id: string, revision: number) {
     if (!updated.count) conflict();
     await finish(tx, app.process.id, "WITHDRAWN", new Date());
     await record(tx, app, actor, "WITHDRAW", "WITHDRAWN", app.currentNodeSeq);
-    await notify(tx, app.id, recipients.map(({ assigneeId }) => assigneeId), "WITHDRAWN", "withdraw");
+    await notify(tx, app.id, recipients.map(({ assigneeId }) => assigneeId), "WITHDRAWN", "withdraw", app.type);
   });
 }

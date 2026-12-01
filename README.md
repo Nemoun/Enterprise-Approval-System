@@ -37,17 +37,20 @@ npm.cmd run db:bootstrap-admin
 
 开发或演示时可使用本地 HTTP。生产反向代理部署使用 HTTPS，设置与浏览器访问地址一致的 `APP_ORIGIN`，例如 `https://approval.example.org`，省略末尾斜杠。生产会话 Cookie 默认启用 Secure。Compose 示例为本地 HTTP 演示，通过变量关闭 Secure。
 
-## M2 差旅审批验收
+## 本地升级与自动化测试
 
-开发库升级到 M2 时，先停止开发服务，执行 `npm.cmd run db:migrate`、`npm.cmd run db:generate`、`npm.cmd run db:seed`，再启动应用。已有管理员可直接使用。
+已有开发库可以沿用。项目新增迁移时，先停止开发服务，再依次运行 `npm.cmd run db:migrate`、`npm.cmd run db:generate` 和 `npm.cmd run db:seed`，最后运行 `npm.cmd run dev`。
 
-1. 准备已确认的申请人、本部门负责人、财务审批人和企业负责人。给负责人分配申请人所在部门的「部门负责人」角色，审批账号与申请账号分开使用。
-2. 在「差旅申请」保存并提交一笔低于 ¥5,000 的预算，依次登录部门负责人和财务账号，从「待办」批准。「已办」显示处理记录，申请人收到通过通知。
-3. 提交一笔恰好达到 ¥5,000 的预算。财务通过后应激活企业负责人节点。管理员可在「组织管理」修改阈值。申请详情显示提交时的人员与阈值。
-4. 分别演示填写理由驳回、本人撤回及复制为新草稿。新草稿的编号独立，详情可以回到原申请。
-5. 同时打开两个会话，对同一版本执行批准与撤回。只有先完成的操作生效，另一会话收到状态变更提示。检查通知可标为已读，未分配审批或数据授权的跨部门用户无法查看详情。
+文件默认保存在项目根目录的 `uploads/`。可用 `UPLOAD_DIR` 指定非公开目录。应用通过授权接口提供预览和下载，Compose 将该目录挂载到附件卷。
 
-在空白测试库 `approval_m2_test`（或带后缀的 `approval_m2_test_<后缀>`）应用迁移并运行种子。以该库连接串作为 `DATABASE_URL` 启动测试服务，例如使用 `npm.cmd run dev -- --hostname 127.0.0.1 --port 3100`。在另一终端设置 `M2_TEST_DATABASE_URL` 为同一个连接串、`M2_TEST_ORIGIN` 为服务地址，再运行 `node tests/m2-workflow.mjs`。测试会在专用库创建账号、申请和审批记录。每次验收使用新的空测试库。
+集成测试各自使用新建的专用 MySQL 库。应用迁移并运行种子后，用该库的连接串作为 `DATABASE_URL` 启动测试服务，例如 `npm.cmd run dev -- --hostname 127.0.0.1 --port 3100`。在另一终端设置对应的测试变量，数据库连接串应与测试服务一致，服务地址填写 `http://127.0.0.1:3100`。
+
+| 测试 | 数据库名 | 环境变量 | 命令 |
+| --- | --- | --- | --- |
+| M2 差旅审批 | `approval_m2_test` | `M2_TEST_DATABASE_URL`、`M2_TEST_ORIGIN` | `node tests/m2-workflow.mjs` |
+| M3 采购、报销与附件 | `approval_m3_test` | `M3_TEST_DATABASE_URL`、`M3_TEST_ORIGIN` | `node tests/m3-procurement-expenses.mjs` |
+
+数据库名可附加下划线和后缀。M3 测试会上传文件，可为测试服务设置独立的 `UPLOAD_DIR`。
 
 ## 容器启动
 

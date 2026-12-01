@@ -6,7 +6,7 @@ import { hasRole } from "@/lib/rbac";
 import { permissionCodes } from "@/lib/schemas/accounts";
 import { formatCents } from "@/lib/schemas/travel";
 import { threshold } from "@/lib/services/workflow";
-import { listGrants, listRoles, listUsers } from "@/lib/services/admin";
+import { expenseTypeList, listGrants, listRoles, listUsers } from "@/lib/services/admin";
 import { departmentOptions } from "@/lib/services/users";
 
 const statusLabels = { PENDING: "待确认", ACTIVE: "已启用", DISABLED: "已禁用" };
@@ -34,15 +34,35 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!hasRole(actor, "ADMIN")) redirect("/dashboard");
   const queryPage = Number((await searchParams).page ?? 1);
   const page = Number.isSafeInteger(queryPage) && queryPage > 0 && queryPage < 1_000_000 ? queryPage : 1;
-  const [users, departments, roles, grants, travelThreshold] = await Promise.all([listUsers(page, 20), departmentOptions(), listRoles(), listGrants(), threshold()]);
+  const [users, departments, roles, grants, travelThreshold, purchaseThreshold, expenseTypes] = await Promise.all([
+    listUsers(page, 20), departmentOptions(), listRoles(), listGrants(), threshold(), threshold(undefined, "PURCHASE"), expenseTypeList(),
+  ]);
   return <div className="space-y-5">
     <h1 className="text-2xl font-semibold">组织管理</h1>
     <section className="account-panel space-y-3">
-      <h2 className="text-lg font-semibold">差旅审批设置</h2>
-      <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存阈值" compact key={String(travelThreshold)}>
-        <label className="account-field">企业终审阈值（元）<input name="travelThreshold" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={formatCents(travelThreshold)} /></label>
+      <h2 className="text-lg font-semibold">审批阈值</h2>
+      <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存差旅阈值" compact key={String(travelThreshold)}>
+        <label className="account-field">差旅企业终审阈值（元）<input name="travelThreshold" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={formatCents(travelThreshold)} /></label>
       </AccountForm>
-      <p className="text-sm text-slate-600">预算达到该金额时进入企业终审，设置在下一次提交时生效。</p>
+      <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存采购阈值" compact key={String(purchaseThreshold)}>
+        <label className="account-field">采购企业终审阈值（元）<input name="purchaseThreshold" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={formatCents(purchaseThreshold)} /></label>
+      </AccountForm>
+      <p className="text-sm text-slate-600">差旅按预算判定，采购按明细合计判定，设置从下一次提交起生效。</p>
+    </section>
+    <section className="account-panel space-y-3">
+      <h2 className="text-lg font-semibold">费用类型</h2>
+      <AccountForm endpoint="/api/admin/expense-types" method="PUT" label="新增费用类型" compact>
+        <label className="account-field">编码<input name="code" required maxLength={30} pattern="[A-Za-z][A-Za-z0-9_]{1,29}" /></label>
+        <label className="account-field">名称<input name="name" required maxLength={50} /></label>
+        <input type="hidden" name="isActive" value="true" />
+      </AccountForm>
+      {expenseTypes.map((entry) => <AccountForm key={entry.code + entry.name + String(entry.isActive)} endpoint="/api/admin/expense-types" method="PUT" label="保存" compact>
+        <input type="hidden" name="code" value={entry.code} />
+        <label className="account-field">{entry.code}<input name="name" maxLength={50} required defaultValue={entry.name} /></label>
+        <label className="account-field">状态<select name="isActive" defaultValue={String(entry.isActive)}>
+          <option value="true">启用</option><option value="false">停用</option>
+        </select></label>
+      </AccountForm>)}
     </section>
     <section className="account-panel space-y-4">
       <h2 className="text-lg font-semibold">用户与角色分配</h2>

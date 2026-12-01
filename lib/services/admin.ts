@@ -158,7 +158,7 @@ export async function changeGrant(actorId: string, input: z.infer<typeof grant> 
   }, userId);
 }
 
-export async function updateTravelThreshold(actorId: string, cents: bigint, key: string) {
+export async function updateThreshold(actorId: string, cents: bigint, key: string) {
   return asAdmin(actorId, async (tx, actor) => {
     const previous = await tx.systemConfig.findUnique({ where: { key } });
     const value = String(cents);
@@ -168,5 +168,23 @@ export async function updateTravelThreshold(actorId: string, cents: bigint, key:
       update: { value, updatedBy: actor },
     });
     await audit(tx, actor, "CONFIG", row.id, "UPDATE", { key, from: previous?.value ?? null, to: value });
+  });
+}
+
+export async function expenseTypeList() {
+  const types = await db.expenseType.findMany({ orderBy: { id: "asc" }, select: { id: true, code: true, name: true, isActive: true } });
+  return types.map((type) => ({ ...type, id: String(type.id) }));
+}
+
+export async function saveExpenseType(actorId: string, input: { code: string; name: string; isActive: boolean }) {
+  return asAdmin(actorId, async (tx, actor) => {
+    const previous = await tx.expenseType.findUnique({ where: { code: input.code } });
+    const row = await tx.expenseType.upsert({
+      where: { code: input.code }, create: input, update: { name: input.name, isActive: input.isActive },
+    });
+    await audit(tx, actor, "EXPENSE_TYPE", row.id, previous ? "UPDATE" : "CREATE", {
+      code: input.code, previous: previous ? { name: previous.name, isActive: previous.isActive } : null,
+      name: row.name, isActive: row.isActive,
+    });
   });
 }

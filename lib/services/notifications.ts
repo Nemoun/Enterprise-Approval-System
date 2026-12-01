@@ -2,19 +2,21 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
+import { applicationLabels } from "@/lib/schemas/finance";
+import type { ApplicationType } from "@/lib/schemas/finance";
 
 const notificationTitles = {
-  TODO: "有新的差旅审批待办",
-  APPROVED: "差旅申请已通过",
-  REJECTED: "差旅申请已驳回",
-  WITHDRAWN: "差旅申请已撤回",
+  TODO: "有新的{type}审批待办",
+  APPROVED: "{type}申请已通过",
+  REJECTED: "{type}申请已驳回",
+  WITHDRAWN: "{type}申请已撤回",
 };
 
-export function notify(tx: Prisma.TransactionClient, applicationId: bigint, users: bigint[], type: keyof typeof notificationTitles, key: string) {
+export function notify(tx: Prisma.TransactionClient, applicationId: bigint, users: bigint[], type: keyof typeof notificationTitles, key: string, applicationType: string) {
   if (users.length === 0) return;
   return tx.notification.createMany({
     data: [...new Set(users)].map((userId) => ({
-      userId, applicationId, type, title: notificationTitles[type], eventKey: `${applicationId}:${key}`,
+      userId, applicationId, type, title: notificationTitles[type].replace("{type}", applicationLabels[applicationType as ApplicationType] ?? ""), eventKey: `${applicationId}:${key}`,
     })),
     skipDuplicates: true,
   });
