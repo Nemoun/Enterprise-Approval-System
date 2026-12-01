@@ -41,10 +41,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <h1 className="text-2xl font-semibold">组织管理</h1>
     <section className="account-panel space-y-3">
       <h2 className="text-lg font-semibold">审批阈值</h2>
-      <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存差旅阈值" compact key={String(travelThreshold)}>
+      <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存差旅阈值" compact key={`travel-threshold-${travelThreshold}`}>
         <label className="account-field">差旅企业终审阈值（元）<input name="travelThreshold" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={formatCents(travelThreshold)} /></label>
       </AccountForm>
-      <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存采购阈值" compact key={String(purchaseThreshold)}>
+      <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存采购阈值" compact key={`purchase-threshold-${purchaseThreshold}`}>
         <label className="account-field">采购企业终审阈值（元）<input name="purchaseThreshold" type="number" min="0" max="9999999999.99" step="0.01" required defaultValue={formatCents(purchaseThreshold)} /></label>
       </AccountForm>
       <p className="text-sm text-slate-600">差旅按预算判定，采购按明细合计判定，设置从下一次提交起生效。</p>
