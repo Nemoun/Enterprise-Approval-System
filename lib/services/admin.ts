@@ -11,7 +11,7 @@ function reject(message: string, status = 400): never {
   throw new HttpError(status, status === 403 ? "FORBIDDEN" : status === 404 ? "NOT_FOUND" : status === 409 ? "CONFLICT" : "INVALID_CHANGE", message);
 }
 
-async function asAdmin<T>(actorId: string, run: (tx: Prisma.TransactionClient, actor: bigint) => Promise<T>, target?: bigint) {
+export async function asAdmin<T>(actorId: string, run: (tx: Prisma.TransactionClient, actor: bigint) => Promise<T>, target?: bigint, isolationLevel?: Prisma.TransactionIsolationLevel) {
   const actor = BigInt(actorId);
   const hash = await currentTokenHash();
   return db.$transaction(async (tx) => {
@@ -22,10 +22,10 @@ async function asAdmin<T>(actorId: string, run: (tx: Prisma.TransactionClient, a
     }, select: { id: true } });
     if (!admin) reject("仅系统管理员可操作。", 403);
     return run(tx, actor);
-  });
+  }, { isolationLevel });
 }
 
-function audit(tx: Prisma.TransactionClient, operatorId: bigint, targetType: string, targetId: bigint, action: string, detail: Prisma.InputJsonObject) {
+export function audit(tx: Prisma.TransactionClient, operatorId: bigint, targetType: string, targetId: bigint, action: string, detail: Prisma.InputJsonObject) {
   return tx.auditLog.create({ data: { operatorId, targetType, targetId, action, detail } });
 }
 

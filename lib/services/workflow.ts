@@ -6,6 +6,7 @@ import { HttpError } from "@/lib/http";
 import { applicationType, defaultPurchaseThresholdCents, purchaseThresholdKey } from "@/lib/schemas/finance";
 import { defaultTravelThresholdCents, travelThresholdKey } from "@/lib/schemas/travel";
 import { financeSubmissionTotal } from "@/lib/services/finance";
+import { customSubmission } from "@/lib/services/templates";
 import { notify } from "@/lib/services/notifications";
 import { assertLiveSession, lockUsers } from "@/lib/services/users";
 
@@ -24,7 +25,7 @@ export async function withApplication<T>(actorId: string, id: bigint, run: (tx: 
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM applications WHERE id = ${id} FOR UPDATE`;
     return run(tx, await activeUser(tx, actorId, hash));
-  });
+  }, { isolationLevel: "ReadCommitted" });
 }
 
 export async function activeUser(tx: Transaction, id: string, hash: string | null) {
@@ -105,20 +106,22 @@ export async function submitApplication(actorId: string, id: string) {
     if (app.type === "TRAVEL" && (!details || details.endTime < details.startTime || details.budgetCents < 0n)) {
       throw new HttpError(400, "INVALID_TRAVEL", "请校验差旅时间和预算后重新提交。");
     }
-    const amount = app.type === "TRAVEL" ? details!.budgetCents : await financeSubmissionTotal(tx, app);
-    const limit = app.type === "EXPENSE" ? null : await threshold(tx, app.type === "PURCHASE" ? "PURCHASE" : "TRAVEL");
-    const high = limit === null || amount >= limit;
-    const steps = await approvalPath(tx, actor.id, department.id, high);
+    const custom = app.type === "CUSTOM" ? await customSubmission(tx, app, department.id) : null;
+    const amount = custom ? 0n : app.type === "TRAVEL" ? details!.budgetCents : await financeSubmissionTotal(tx, app);
+    const limit = custom || app.type === "EXPENSE" ? null : await threshold(tx, app.type === "PURCHASE" ? "PURCHASE" : "TRAVEL");
+    const high = !custom && (limit === null || amount >= limit);
+    const steps = custom?.steps ?? await approvalPath(tx, actor.id, department.id, high);
     const now = new Date();
     const snapshot = {
       applicantName: actor.name, departmentName: department.name, departmentId: String(department.id),
+      ...(custom ? { template: custom.template } : {}),
       thresholdCents: limit === null ? null : String(limit), budgetCents: String(amount), requiresHead: high, comparator: limit === null ? null : ">=",
       steps: steps.map(({ assignees, ...step }) => ({ ...step, assignees: assignees.map((user) => ({
         id: String(user.id), name: user.name, departmentName: user.department?.name ?? null,
       })) })),
     };
     await tx.processInstance.create({ data: {
-      applicationId: app.id, status: "PENDING", startedAt: now,
+      applicationId: app.id, status: "PENDING", startedAt: now, templateVersionId: app.templateVersionId,
       nodes: { create: steps.map((step) => ({
         name: step.name, seq: step.seq, mergeRule: step.mergeRule,
         status: step.seq === 1 ? "PENDING" : "WAITING", activatedAt: step.seq === 1 ? now : null,

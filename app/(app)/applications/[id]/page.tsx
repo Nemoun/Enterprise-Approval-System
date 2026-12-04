@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AccountForm } from "@/components/accounts/AccountForm";
+import { DynamicForm } from "@/components/templates/DynamicForm";
+import { CustomFormDetails } from "@/components/templates/CustomFormDetails";
 import { TravelForm } from "@/components/travel/TravelForm";
 import { BusinessDetails, GeneralAttachments } from "@/components/finance/BusinessDetails";
 import { ExpenseForm, PurchaseForm } from "@/components/finance/FinanceForm";
@@ -21,7 +23,7 @@ export default async function TravelDetailPage({ params }: { params: Promise<{ i
   if (!key.success) notFound();
   const application = await applicationDetail(actor, key.data);
   if (!application) notFound();
-  const { travel, purchase, expense, status, owner, assignmentId } = application;
+  const { travel, purchase, expense, custom, status, owner, assignmentId } = application;
   const editable = owner && status === "DRAFT" && !!actor.department && hasRole(actor, "EMPLOYEE");
   const options = editable && expense ? await financeOptions(actor.id) : null;
   const root = `/api/applications/${application.id}`;
@@ -41,6 +43,9 @@ export default async function TravelDetailPage({ params }: { params: Promise<{ i
     </div>
     {editable ? <section className="account-panel space-y-4">
       <h2 className="text-lg font-semibold">编辑草稿</h2>
+      {custom?.editable && <DynamicForm fields={custom.fields} versionId={custom.versionId} applicationId={application.id}
+        title={application.title} values={custom.values} key={application.revision} />}
+      {custom && !custom.editable && <p>该草稿使用的模板已更新、停用或超出部门适用范围。<Link href="/applications/new?type=CUSTOM" className="text-teal-800 underline">查看当前可用模板</Link></p>}
       {travel && <TravelForm endpoint={root} key={application.revision} values={{
         ...travel, title: application.title, startTime: shanghaiInput(travel.startTime), endTime: shanghaiInput(travel.endTime),
         budget: formatCents(BigInt(travel.budgetCents)),
@@ -59,7 +64,7 @@ export default async function TravelDetailPage({ params }: { params: Promise<{ i
         items: expense.items.map((item) => ({ ...item, amount: formatCents(BigInt(item.amountCents)), noReceiptReason: item.noReceiptReason ?? "" })),
       }} />}
       <div className="flex flex-wrap gap-4 border-t pt-4">
-        <AccountForm endpoint={root + "/submit"} label="提交审批" compact confirmation="提交已保存的草稿？未保存的修改不会提交。" />
+        {(!custom || custom.editable) && <AccountForm endpoint={root + "/submit"} label="提交审批" compact confirmation="提交已保存的草稿？未保存的修改不会提交。" />}
         <AccountForm endpoint={root} method="DELETE" label="删除草稿" compact next="/applications" confirmation="确认删除这份草稿？" />
       </div>
     </section> : travel ? <section className="account-panel">
@@ -67,7 +72,8 @@ export default async function TravelDetailPage({ params }: { params: Promise<{ i
       <dl className="grid gap-3 sm:grid-cols-2">{rows.map(([label, value]) => <div key={label}><dt className="text-sm text-slate-600">{label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div>)}</dl>
     </section> : null}
     {(purchase || expense) && <BusinessDetails application={application} editable={editable} />}
-    <GeneralAttachments application={application} editable={editable} />
+    {custom && <CustomFormDetails application={application} editable={editable && custom.editable} />}
+    <GeneralAttachments application={application} editable={editable && (!custom || custom.editable)} />
     {application.nodes.length > 0 && <section className="account-panel">
       <h2 className="text-lg font-semibold">审批流程</h2>
       {snapshot?.thresholdCents && <p className="mt-2 text-sm text-slate-600">提交时的企业终审阈值为 {displayBudget(Number(snapshot.thresholdCents))}，{purchase ? "采购明细合计" : "预算"}达到该金额即进入终审。</p>}

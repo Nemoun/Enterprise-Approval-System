@@ -49,8 +49,9 @@ npm.cmd run db:bootstrap-admin
 | --- | --- | --- | --- |
 | M2 差旅审批 | `approval_m2_test` | `M2_TEST_DATABASE_URL`、`M2_TEST_ORIGIN` | `node tests/m2-workflow.mjs` |
 | M3 采购、报销与附件 | `approval_m3_test` | `M3_TEST_DATABASE_URL`、`M3_TEST_ORIGIN` | `node tests/m3-procurement-expenses.mjs` |
+| M4 自定义审批 | `approval_m4_test` | `M4_TEST_DATABASE_URL`、`M4_TEST_ORIGIN` | `node tests/m4-custom-workflows.mjs` |
 
-数据库名可附加下划线和后缀。M3 测试会上传文件，可为测试服务设置独立的 `UPLOAD_DIR`。
+数据库名可附加下划线和后缀。M3 和 M4 测试会上传文件，可为测试服务设置独立的 `UPLOAD_DIR`。
 
 ## 容器启动
 

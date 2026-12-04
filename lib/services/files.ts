@@ -8,9 +8,10 @@ import { HttpError } from "@/lib/http";
 import type { Actor } from "@/lib/services/application-access";
 import { receiptVisibility, visibility } from "@/lib/services/application-access";
 import { collectOrphans, detectMime, diskPath, maxApplicationBytes, maxFiles, maxFileSize, prepareStorage, unlinkStored } from "@/lib/services/file-storage";
+import { currentVersion, fieldsIn } from "@/lib/services/templates";
 import { conflict, employeeDepartment, missing, withApplication } from "@/lib/services/workflow";
 
-type Target = { applicationId: string; usage: FileUsage; itemId?: string; quoteId?: string; receiptNo?: string };
+type Target = { applicationId: string; usage: FileUsage; itemId?: string; quoteId?: string; receiptNo?: string; fieldKey?: string };
 
 export async function boundedForm(request: Request) {
   const maxBody = maxFileSize + 64 * 1024;
@@ -58,10 +59,15 @@ export async function uploadFile(actorId: string, input: Target, upload: File) {
   let created = false;
   try {
     return await withApplication(actorId, appId, async (tx, actor) => {
-      const app = await tx.application.findUnique({ where: { id: appId }, select: { applicantId: true, status: true, type: true } });
+      const app = await tx.application.findUnique({ where: { id: appId }, select: { applicantId: true, status: true, type: true, templateVersionId: true } });
       if (!app || app.applicantId !== actor.id) missing();
       if (app.status !== "DRAFT") conflict();
-      employeeDepartment(actor);
+      const department = employeeDepartment(actor);
+      if (input.usage === "CUSTOM_FIELD") {
+        if (app.type !== "CUSTOM" || !app.templateVersionId) missing();
+        const version = await currentVersion(tx, app.templateVersionId, department.id);
+        if (!fieldsIn(version.formSchema).some((field) => field.key === input.fieldKey && field.type === "attachment")) missing();
+      }
 
       const expenseItemId = input.itemId ? BigInt(input.itemId) : undefined;
       const supplierQuoteId = input.quoteId ? BigInt(input.quoteId) : undefined;
@@ -96,7 +102,7 @@ export async function uploadFile(actorId: string, input: Target, upload: File) {
       const file = await tx.storedFile.create({
         data: { kind: input.usage === "EXPENSE_ITEM" ? "RECEIPT" : "ATTACHMENT", uploaderId: actor.id,
           filename, storedPath, mimeType, sha256, sizeBytes: BigInt(upload.size), receiptNo,
-          links: { create: { applicationId: appId, usageType: input.usage, expenseItemId, supplierQuoteId } } },
+          links: { create: { applicationId: appId, usageType: input.usage, expenseItemId, supplierQuoteId, fieldKey: input.fieldKey } } },
         select: { id: true },
       });
       return { id: String(file.id) };

@@ -28,7 +28,7 @@ export function ApplicationRow({ item, children }: {
   return <li className="flex flex-wrap items-start justify-between gap-3 border-t border-slate-200 py-3">
     <div className="min-w-0">
       <Link href={`/applications/${item.id}`} className="break-words font-semibold text-teal-900 underline decoration-teal-700/40">{item.title}</Link>
-      <p className="mt-1 text-sm text-slate-600">{type && `${applicationLabels[type]} · `}{item.applicationNo} · {displayBudget(item.totalAmountCents)}</p>
+      <p className="mt-1 text-sm text-slate-600">{type && `${applicationLabels[type]} · `}{item.applicationNo}{item.type !== "CUSTOM" && ` · ${displayBudget(item.totalAmountCents)}`}</p>
       {children}
     </div>
     <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">{statusLabels[item.status]}</span>

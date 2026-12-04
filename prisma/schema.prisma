@@ -69,6 +69,9 @@ model User {
 
   uploadedFiles StoredFile[]
 
+  createdTemplates          ProcessTemplate[] @relation("TemplateCreator")
+  publishedTemplateVersions TemplateVersion[] @relation("TemplatePublisher")
+
   @@map("users")
 }
 
@@ -194,6 +197,10 @@ model Application {
   expenseItems   ExpenseItem[]
   fileLinks      FileLink[]
 
+  templateVersionId BigInt?          @map("template_version_id")
+  templateVersion   TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+  formData          Json?            @map("form_data")
+
   @@index([applicantId, status])
   @@index([departmentId, status])
   @@map("applications")
@@ -224,6 +231,9 @@ model ProcessInstance {
   startedAt     DateTime          @map("started_at")
   finishedAt    DateTime?         @map("finished_at")
   nodes         ProcessNode[]
+
+  templateVersionId BigInt?          @map("template_version_id")
+  templateVersion   TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
 
   @@map("process_instances")
 }
@@ -395,6 +405,7 @@ enum FileUsage {
   QUOTE_ATTACHMENT
   QUOTE_SCREENSHOT
   GENERAL_ATTACHMENT
+  CUSTOM_FIELD
 }
 
 model StoredFile {
@@ -427,6 +438,70 @@ model FileLink {
   supplierQuote   SupplierQuote? @relation(fields: [supplierQuoteId], references: [id], onDelete: Cascade)
   createdAt       DateTime       @default(now()) @map("created_at")
 
+  fieldKey String? @map("field_key") @db.VarChar(40)
+
   @@unique([applicationId, fileId])
+  @@index([applicationId, fieldKey])
   @@map("file_links")
+}
+
+enum TemplateStatus {
+  ENABLED
+  DISABLED
+}
+
+enum TemplateVersionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model ProcessTemplate {
+  id               BigInt            @id @default(autoincrement())
+  status           TemplateStatus    @default(DISABLED)
+  currentVersionId BigInt?           @unique @map("current_version_id")
+  currentVersion   TemplateVersion?  @relation("CurrentTemplateVersion", fields: [currentVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  versions         TemplateVersion[] @relation("TemplateVersions")
+  createdBy        BigInt            @map("created_by")
+  creator          User              @relation("TemplateCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt        DateTime          @default(now()) @map("created_at")
+
+  @@map("process_templates")
+}
+
+model TemplateVersion {
+  id                    BigInt                @id @default(autoincrement())
+  templateId            BigInt                @map("template_id")
+  template              ProcessTemplate       @relation("TemplateVersions", fields: [templateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  currentFor            ProcessTemplate?      @relation("CurrentTemplateVersion")
+  versionNo             Int                   @map("version_no")
+  revision              Int                   @default(0)
+  name                  String                @db.VarChar(100)
+  description           String                @db.VarChar(255)
+  applicableDepartments Json                  @map("applicable_departments")
+  formSchema            Json                  @map("form_schema")
+  status                TemplateVersionStatus @default(DRAFT)
+  publishedBy           BigInt?               @map("published_by")
+  publisher             User?                 @relation("TemplatePublisher", fields: [publishedBy], references: [id], onDelete: Restrict)
+  publishedAt           DateTime?             @map("published_at")
+  nodes                 TemplateNode[]
+  applications          Application[]
+  instances             ProcessInstance[]
+
+  @@unique([templateId, versionNo])
+  @@index([templateId, status])
+  @@map("template_versions")
+}
+
+model TemplateNode {
+  id                BigInt          @id @default(autoincrement())
+  templateVersionId BigInt          @map("template_version_id")
+  version           TemplateVersion @relation(fields: [templateVersionId], references: [id], onDelete: Cascade)
+  seq               Int
+  name              String          @db.VarChar(100)
+  assigneeRule      Json            @map("assignee_rule")
+  mergeRule         MergeRule       @default(SINGLE) @map("merge_rule")
+
+  @@unique([templateVersionId, seq])
+  @@map("template_nodes")
 }

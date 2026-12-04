@@ -5,7 +5,7 @@ import { displayBudget } from "@/components/travel/views";
 import type { applicationDetail } from "@/lib/services/applications";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof applicationDetail>>>;
-const usageLabels: Record<string, string> = { GENERAL_ATTACHMENT: "附件", QUOTE_ATTACHMENT: "报价附件", QUOTE_SCREENSHOT: "线上截图", EXPENSE_ITEM: "票据" };
+const usageLabels: Record<string, string> = { GENERAL_ATTACHMENT: "附件", QUOTE_ATTACHMENT: "报价附件", QUOTE_SCREENSHOT: "线上截图", EXPENSE_ITEM: "票据", CUSTOM_FIELD: "表单附件" };
 
 export function AttachmentList({ files, applicationId, editable }: { files: Detail["files"]; applicationId: string; editable: boolean }) {
   return <ul className="mt-2 space-y-2">

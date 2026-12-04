@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function UploadForm({ applicationId, itemId, quoteId }: { applicationId: string; itemId?: string; quoteId?: string }) {
+export function UploadForm({ applicationId, itemId, quoteId, fieldKey }: { applicationId: string; itemId?: string; quoteId?: string; fieldKey?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string }>();
@@ -45,7 +45,8 @@ export function UploadForm({ applicationId, itemId, quoteId }: { applicationId: 
         <label className="account-field">用途<select name="usage">
           <option value="QUOTE_ATTACHMENT">报价附件</option><option value="QUOTE_SCREENSHOT">线上采购截图</option>
         </select></label>
-      </> : <input type="hidden" name="usage" value={itemId ? "EXPENSE_ITEM" : "GENERAL_ATTACHMENT"} />}
+      </> : <input type="hidden" name="usage" value={fieldKey ? "CUSTOM_FIELD" : itemId ? "EXPENSE_ITEM" : "GENERAL_ATTACHMENT"} />}
+      {fieldKey && <input type="hidden" name="fieldKey" value={fieldKey} />}
       {itemId && <>
         <input type="hidden" name="itemId" value={itemId} />
         <label className="account-field">票据号码（选填）<input name="receiptNo" maxLength={50} /></label>

@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { id } from "@/lib/schemas/accounts";
+import { customDraft } from "@/lib/schemas/templates";
 import { budget, toCents, travelDraft } from "@/lib/schemas/travel";
 
-export const applicationType = z.enum(["TRAVEL", "PURCHASE", "EXPENSE"]);
+export const applicationType = z.enum(["TRAVEL", "PURCHASE", "EXPENSE", "CUSTOM"]);
 export type ApplicationType = z.infer<typeof applicationType>;
-export const applicationLabels: Record<ApplicationType, string> = { TRAVEL: "差旅", PURCHASE: "采购", EXPENSE: "报销" };
+export const applicationLabels: Record<ApplicationType, string> = { TRAVEL: "差旅", PURCHASE: "采购", EXPENSE: "报销", CUSTOM: "自定义流程" };
 export const purchaseThresholdKey = "PURCHASE_HIGH_AMOUNT_CENTS";
 export const defaultPurchaseThresholdCents = "500000";
 
@@ -12,7 +13,7 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const optionalText = (max: number) => z.string().trim().max(max).default("");
 const amount = budget.refine((value) => /^\d/.test(value) && /[1-9]/.test(value), "金额须大于零。");
 const date = z.iso.date().refine((value) => /^20\d{2}-/.test(value));
-export const fileUsage = z.enum(["GENERAL_ATTACHMENT", "QUOTE_ATTACHMENT", "QUOTE_SCREENSHOT", "EXPENSE_ITEM"]);
+export const fileUsage = z.enum(["GENERAL_ATTACHMENT", "QUOTE_ATTACHMENT", "QUOTE_SCREENSHOT", "EXPENSE_ITEM", "CUSTOM_FIELD"]);
 
 const purchaseItem = z.strictObject({
   name: text(100), spec: optionalText(100), quantity: z.number().int().min(1).max(100000),
@@ -37,7 +38,7 @@ export const expenseDraft = z.strictObject({
   type: z.literal("EXPENSE"), title: text(100), description: text(2000), remark: optionalText(2000),
   linkedApplicationId: id.or(z.literal("")).default(""), items: z.array(expenseItem).max(50),
 });
-export const applicationDraft = z.union([purchaseDraft, expenseDraft, travelDraft]);
+export const applicationDraft = z.union([purchaseDraft, expenseDraft, customDraft, travelDraft]);
 export type FinanceDraft = z.infer<typeof purchaseDraft> | z.infer<typeof expenseDraft>;
 export type Draft = z.infer<typeof applicationDraft>;
 

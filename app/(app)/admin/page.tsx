@@ -38,7 +38,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     listUsers(page, 20), departmentOptions(), listRoles(), listGrants(), threshold(), threshold(undefined, "PURCHASE"), expenseTypeList(),
   ]);
   return <div className="space-y-5">
-    <h1 className="text-2xl font-semibold">组织管理</h1>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-semibold">组织管理</h1>
+      <Link className="account-button" href="/admin/templates">流程模板</Link>
+    </div>
     <section className="account-panel space-y-3">
       <h2 className="text-lg font-semibold">审批阈值</h2>
       <AccountForm endpoint="/api/admin/configs" method="PUT" label="保存差旅阈值" compact key={`travel-threshold-${travelThreshold}`}>

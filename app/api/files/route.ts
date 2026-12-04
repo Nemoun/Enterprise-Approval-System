@@ -3,12 +3,15 @@ import { requireActor } from "@/lib/auth";
 import { api, checkOrigin, HttpError } from "@/lib/http";
 import { id } from "@/lib/schemas/accounts";
 import { fileUsage } from "@/lib/schemas/finance";
+import { fieldKey } from "@/lib/schemas/templates";
 import { boundedForm, uploadFile } from "@/lib/services/files";
 
 const target = z.strictObject({
   applicationId: id, usage: fileUsage, itemId: id.optional(), quoteId: id.optional(),
-  receiptNo: z.string().trim().max(50).optional(),
-}).refine(({ usage, itemId, quoteId, receiptNo }) => {
+  receiptNo: z.string().trim().max(50).optional(), fieldKey: fieldKey.optional(),
+}).refine(({ usage, itemId, quoteId, receiptNo, fieldKey }) => {
+  if (usage === "CUSTOM_FIELD") return Boolean(fieldKey && !itemId && !quoteId && !receiptNo);
+  if (fieldKey) return false;
   if (usage === "EXPENSE_ITEM") return itemId && !quoteId;
   if (usage === "QUOTE_ATTACHMENT" || usage === "QUOTE_SCREENSHOT") return quoteId && !itemId && !receiptNo;
   return !itemId && !quoteId && !receiptNo;

@@ -10,9 +10,10 @@ import type { Actor } from "@/lib/services/application-access";
 import { receiptVisibility, visibility } from "@/lib/services/application-access";
 import { collectOrphans, unlinkStored } from "@/lib/services/file-storage";
 import { cloneDetails, saveFinanceDetails } from "@/lib/services/finance";
+import { availableTemplate, customReapplication, fieldsIn, formInputs, validateCustomDraft } from "@/lib/services/templates";
 import { activeUser, conflict, employeeDepartment, missing, withApplication } from "@/lib/services/workflow";
 
-const prefixes: Record<ApplicationType, string> = { TRAVEL: "TR", PURCHASE: "PU", EXPENSE: "EX" };
+const prefixes: Record<ApplicationType, string> = { TRAVEL: "TR", PURCHASE: "PU", EXPENSE: "EX", CUSTOM: "CU" };
 
 function applicationNo(type: ApplicationType) {
   return prefixes[type] + "-" + randomBytes(12).toString("hex").toUpperCase();
@@ -25,16 +26,18 @@ export async function createApplication(actorId: string, input: Draft) {
     const actor = await activeUser(tx, actorId, hash);
     const department = employeeDepartment(actor);
     const travel = "type" in input ? undefined : travelDetails(input);
+    const custom = "type" in input && input.type === "CUSTOM" ? await validateCustomDraft(tx, input, department.id) : undefined;
     const created = await tx.application.create({ data: {
       applicationNo: applicationNo(type), type, applicantId: actor.id, departmentId: department.id,
       title: input.title, totalAmountCents: travel?.budgetCents ?? 0n, travel: travel ? { create: travel } : undefined,
+      ...custom,
     }, select: { id: true } });
-    if ("type" in input) {
+    if ("type" in input && input.type !== "CUSTOM") {
       const { total } = await saveFinanceDetails(tx, created.id, actor.id, input, true);
       await tx.application.update({ where: { id: created.id }, data: { totalAmountCents: total } });
     }
     return { id: String(created.id) };
-  });
+  }, { isolationLevel: "ReadCommitted" });
 }
 
 export async function editApplication(actorId: string, id: string, input?: Draft) {
@@ -49,7 +52,15 @@ export async function editApplication(actorId: string, id: string, input?: Draft
       return collectOrphans(tx, links.map(({ fileId }) => fileId));
     }
     if (app.type !== ("type" in input ? input.type : "TRAVEL")) conflict();
-    employeeDepartment(actor);
+    const department = employeeDepartment(actor);
+    if ("type" in input && input.type === "CUSTOM") {
+      if (app.templateVersionId !== BigInt(input.templateVersionId)) conflict();
+      const custom = await validateCustomDraft(tx, input, department.id);
+      await tx.application.update({ where: { id: appId }, data: {
+        title: input.title, formData: custom.formData, revision: { increment: 1 },
+      } });
+      return [];
+    }
     if ("type" in input) {
       const result = await saveFinanceDetails(tx, appId, actor.id, input);
       await tx.application.update({ where: { id: appId }, data: {
@@ -78,12 +89,19 @@ export async function reapply(actorId: string, id: string) {
     if (app.status !== "REJECTED" && app.status !== "WITHDRAWN") conflict();
     const department = employeeDepartment(actor);
     if (app.replacement) return { id: String(app.replacement.id) };
+    if (type.data === "CUSTOM" && !app.templateVersionId) missing();
+    const custom = app.templateVersionId ? await customReapplication(tx, app.templateVersionId, department.id, app.formData) : null;
     const created = await tx.application.create({ data: {
       applicationNo: applicationNo(type.data), type: type.data, applicantId: actor.id, departmentId: department.id,
       title: app.title, totalAmountCents: app.totalAmountCents,
-      parentId: app.id, versionNo: app.versionNo + 1,
+      parentId: app.id, versionNo: app.versionNo + 1, templateVersionId: custom?.templateVersionId, formData: custom?.formData,
     }, select: { id: true } });
-    await cloneDetails(tx, app.id, created.id, type.data);
+    if (custom) {
+      const links = await tx.fileLink.findMany({ where: { applicationId: app.id, OR: [
+        { usageType: "GENERAL_ATTACHMENT" }, { usageType: "CUSTOM_FIELD", fieldKey: { in: custom.attachmentKeys } },
+      ] }, select: { fileId: true, usageType: true, fieldKey: true } });
+      if (links.length) await tx.fileLink.createMany({ data: links.map((link) => ({ ...link, applicationId: created.id })) });
+    } else await cloneDetails(tx, app.id, created.id, type.data);
     return { id: String(created.id) };
   });
 }
@@ -137,6 +155,7 @@ export async function applicationDetail(actor: Actor, id: string) {
   const app = await db.application.findFirst({
     where: { id: BigInt(id), type: { in: applicationType.options }, ...visibility(actor) },
     include: {
+      templateVersion: { select: { id: true, templateId: true, versionNo: true, name: true, description: true, formSchema: true } },
       travel: true, purchase: true, purchaseItems: { orderBy: { id: "asc" } }, supplierQuotes: { orderBy: { id: "asc" } },
       expense: { include: { linkedApplication: { select: { id: true, applicationNo: true, title: true, type: true } } } },
       expenseItems: { orderBy: { id: "asc" }, include: { type: { select: { name: true, isActive: true } } } },
@@ -156,7 +175,7 @@ export async function applicationDetail(actor: Actor, id: string) {
   });
   const files = app.fileLinks.filter(({ file }) => file.kind !== "RECEIPT" || canReadReceipts).map((link) => ({
     id: String(link.file.id), filename: link.file.filename, mimeType: link.file.mimeType, sizeBytes: Number(link.file.sizeBytes),
-    receiptNo: link.file.receiptNo, usageType: link.usageType,
+    receiptNo: link.file.receiptNo, usageType: link.usageType, fieldKey: link.fieldKey,
     quoteId: link.supplierQuoteId === null ? null : String(link.supplierQuoteId),
     itemId: link.expenseItemId === null ? null : String(link.expenseItemId),
   }));
@@ -165,6 +184,9 @@ export async function applicationDetail(actor: Actor, id: string) {
   const expense = app.expense;
   const snapshot = app.snapshot as { applicantName: string; departmentName: string; thresholdCents: string } | null;
   const owner = String(app.applicantId) === actor.id;
+  const version = app.templateVersion;
+  const fields = version ? fieldsIn(version.formSchema) : [];
+  const currentTemplate = owner && version && app.status === "DRAFT" ? await availableTemplate(actor, String(version.templateId)) : null;
   const nodes = app.process?.nodes ?? [];
   const current = nodes.find(({ seq }) => seq === app.currentNodeSeq);
   const assignment = !owner && actor.status === "ACTIVE" && app.status === "PENDING"
@@ -175,6 +197,11 @@ export async function applicationDetail(actor: Actor, id: string) {
     parentId: app.parentId === null ? null : String(app.parentId), submittedAt: app.submittedAt,
     currentNodeSeq: app.currentNodeSeq, assignmentId: assignment ? String(assignment.id) : null,
     files, receiptsRestricted: !canReadReceipts,
+    custom: version ? {
+      templateId: String(version.templateId), versionId: String(version.id), versionNo: version.versionNo,
+      name: version.name, description: version.description, fields,
+      values: formInputs(fields, app.formData), editable: currentTemplate?.versionId === String(version.id),
+    } : null,
     travel: travel ? {
       origin: travel.origin, destination: travel.destination, startTime: travel.startTime, endTime: travel.endTime,
       purpose: travel.purpose, companions: travel.companions, transport: travel.transport, budgetCents: Number(travel.budgetCents),
