@@ -1,11 +1,13 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import type { ApplicationStatus, Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { currentTokenHash } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { ApplicationType, Draft } from "@/lib/schemas/finance";
 import { applicationType, dateValue } from "@/lib/schemas/finance";
 import { travelDetails } from "@/lib/schemas/travel";
+import { shanghaiDateRange } from "@/lib/schemas/query";
+import type { ApplicationQuery } from "@/lib/schemas/query";
 import type { Actor } from "@/lib/services/application-access";
 import { receiptVisibility, visibility } from "@/lib/services/application-access";
 import { collectOrphans, unlinkStored } from "@/lib/services/file-storage";
@@ -124,15 +126,21 @@ function serializeSummary(row: Prisma.ApplicationGetPayload<{ select: typeof sum
   };
 }
 
-export async function listApplications(actor: Actor, page: number, scope: "visible" | "mine" = "visible", status?: ApplicationStatus, type?: ApplicationType) {
+export async function listApplications(actor: Actor, filters: ApplicationQuery) {
+  const { page, pageSize, sort, view, type, status, keyword, from, to } = filters;
   const where: Prisma.ApplicationWhereInput = {
-    type: type ?? { in: applicationType.options }, status, ...(scope === "mine" ? { applicantId: BigInt(actor.id) } : visibility(actor)),
+    type: type || { in: applicationType.options }, status: status || undefined,
+    createdAt: shanghaiDateRange(from, to),
+    AND: [
+      view === "mine" ? { applicantId: BigInt(actor.id) } : visibility(actor),
+      ...(keyword ? [{ OR: [{ title: { contains: keyword } }, { applicationNo: { contains: keyword } }] }] : []),
+    ],
   };
   const [rows, total] = await db.$transaction([
-    db.application.findMany({ where, select: summaryFields, take: pageSize, skip: (page - 1) * pageSize, orderBy: { id: "desc" } }),
+    db.application.findMany({ where, select: summaryFields, take: pageSize, skip: (page - 1) * pageSize, orderBy: { id: sort === "oldest" ? "asc" : "desc" } }),
     db.application.count({ where }),
   ]);
-  return { list: rows.map(serializeSummary), total };
+  return { list: rows.map(serializeSummary), total, page, pageSize };
 }
 
 export async function listAssignments(actor: Actor, page: number, done: boolean) {

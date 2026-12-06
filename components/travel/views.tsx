@@ -10,13 +10,13 @@ const datetime = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", d
 export const displayTime = (date: Date) => datetime.format(date);
 export const displayBudget = (cents: number) => new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" }).format(cents / 100);
 
-export function Pagination({ page, total, href }: { page: number; total: number; href: string }) {
-  if (total <= 20 && page === 1) return null;
+export function Pagination({ page, total, href, pageSize = 20 }: { page: number; total: number; href: string; pageSize?: number }) {
+  if (total <= pageSize && page === 1) return null;
   const separator = href.includes("?") ? "&" : "?";
   return <nav aria-label="分页" className="mt-4 flex flex-wrap gap-4 text-sm">
     {page > 1 && <Link className="text-teal-800 underline" href={`${href}${separator}page=${page - 1}`}>上一页</Link>}
     <span>第 {page} 页</span>
-    {page * 20 < total && <Link className="text-teal-800 underline" href={`${href}${separator}page=${page + 1}`}>下一页</Link>}
+    {page * pageSize < total && <Link className="text-teal-800 underline" href={`${href}${separator}page=${page + 1}`}>下一页</Link>}
   </nav>;
 }
 

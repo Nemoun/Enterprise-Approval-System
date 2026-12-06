@@ -1,5 +1,6 @@
 import "server-only";
 import type { ApplicationStatus, Prisma } from "@prisma/client";
+import { after } from "next/server";
 import { currentTokenHash } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
@@ -8,6 +9,9 @@ import { defaultTravelThresholdCents, travelThresholdKey } from "@/lib/schemas/t
 import { financeSubmissionTotal } from "@/lib/services/finance";
 import { customSubmission } from "@/lib/services/templates";
 import { notify } from "@/lib/services/notifications";
+import type { NotificationEvent } from "@/lib/services/notifications";
+import { emitChange } from "@/lib/services/events";
+import { sendNotificationMail } from "@/lib/services/mail";
 import { assertLiveSession, lockUsers } from "@/lib/services/users";
 
 export type Transaction = Prisma.TransactionClient;
@@ -26,6 +30,24 @@ export async function withApplication<T>(actorId: string, id: bigint, run: (tx: 
     await tx.$queryRaw`SELECT id FROM applications WHERE id = ${id} FOR UPDATE`;
     return run(tx, await activeUser(tx, actorId, hash));
   }, { isolationLevel: "ReadCommitted" });
+}
+
+type QueueNotification = (...args: Parameters<typeof notify> extends [Transaction, ...infer Args] ? Args : never) => Promise<void>;
+
+async function withWorkflowUpdates(
+  actorId: string,
+  appId: bigint,
+  run: (tx: Transaction, actor: Awaited<ReturnType<typeof activeUser>>, queue: QueueNotification, changed: Set<string>) => Promise<void>,
+) {
+  const outgoing: NotificationEvent[] = [];
+  const changed = new Set([actorId]);
+  await withApplication(actorId, appId, (tx, actor) => run(tx, actor, async (...args) => {
+    const events = await notify(tx, ...args);
+    outgoing.push(...events);
+    for (const event of events) changed.add(String(event.userId));
+  }, changed));
+  for (const userId of changed) emitChange(userId);
+  if (outgoing.length && process.env.SMTP_HOST) after(() => sendNotificationMail(outgoing));
 }
 
 export async function activeUser(tx: Transaction, id: string, hash: string | null) {
@@ -97,7 +119,7 @@ function record(tx: Transaction, application: { id: bigint; versionNo: number },
 }
 
 export async function submitApplication(actorId: string, id: string) {
-  return withApplication(actorId, BigInt(id), async (tx, actor) => {
+  return withWorkflowUpdates(actorId, BigInt(id), async (tx, actor, queue) => {
     const app = await tx.application.findUnique({ where: { id: BigInt(id) }, include: { travel: true } });
     if (!app || app.applicantId !== actor.id || !applicationType.safeParse(app.type).success) missing();
     if (app.status !== "DRAFT") conflict();
@@ -136,7 +158,7 @@ export async function submitApplication(actorId: string, id: string) {
     } });
     if (!updated.count) conflict();
     await record(tx, app, actor, "SUBMIT", "PENDING", null);
-    await notify(tx, app.id, steps[0].assignees.map((user) => user.id), "TODO", "node:1", app.type);
+    await queue(app.id, steps[0].assignees.map((user) => user.id), "TODO", "node:1", app.type);
   });
 }
 
@@ -157,12 +179,15 @@ export async function actOnAssignment(actorId: string, assignmentId: string, app
   });
   if (!initial) missing();
   const appId = initial.node.process.applicationId;
-  return withApplication(actorId, appId, async (tx, actor) => {
+  return withWorkflowUpdates(actorId, appId, async (tx, actor, queue, changed) => {
     const assignment = await tx.processAssignment.findUniqueOrThrow({
       where: { id }, include: { node: { include: { process: { include: { application: true } } } } },
     });
     const { node } = assignment;
     const { application: app } = node.process;
+    changed.add(String(app.applicantId));
+    const activeAssignments = await tx.processAssignment.findMany({ where: { nodeId: node.id, status: "PENDING" }, select: { assigneeId: true } });
+    for (const { assigneeId } of activeAssignments) changed.add(String(assigneeId));
     if (assignment.assigneeId !== actor.id || app.applicantId === actor.id) {
       throw new HttpError(403, "FORBIDDEN", "不能处理这条审批待办。");
     }
@@ -194,13 +219,13 @@ export async function actOnAssignment(actorId: string, assignmentId: string, app
           await tx.processNode.update({ where: { id: next.id }, data: { status: "PENDING", activatedAt: now } });
           await tx.processAssignment.updateMany({ where: { nodeId: next.id, status: "WAITING" }, data: { status: "PENDING" } });
           currentNodeSeq = next.seq;
-          await notify(tx, app.id, next.assignments.map(({ assigneeId }) => assigneeId), "TODO", `node:${next.seq}`, app.type);
+          await queue(app.id, next.assignments.map(({ assigneeId }) => assigneeId), "TODO", `node:${next.seq}`, app.type);
         } else result = "APPROVED";
       }
       if (result !== "PENDING") {
         currentNodeSeq = null;
         await finish(tx, node.processId, result, now);
-        await notify(tx, app.id, [app.applicantId], result, "result", app.type);
+        await queue(app.id, [app.applicantId], result, "result", app.type);
       }
     }
     const updated = await tx.application.updateMany({
@@ -214,7 +239,7 @@ export async function actOnAssignment(actorId: string, assignmentId: string, app
 
 export async function withdraw(actorId: string, id: string, revision: number) {
   const appId = BigInt(id);
-  return withApplication(actorId, appId, async (tx, actor) => {
+  return withWorkflowUpdates(actorId, appId, async (tx, actor, queue) => {
     const app = await tx.application.findUnique({ where: { id: appId }, include: { process: true } });
     if (!app || app.applicantId !== actor.id || !applicationType.safeParse(app.type).success) missing();
     if (app.status !== "PENDING" || !app.process || app.revision !== revision) conflict();
@@ -228,6 +253,6 @@ export async function withdraw(actorId: string, id: string, revision: number) {
     if (!updated.count) conflict();
     await finish(tx, app.process.id, "WITHDRAWN", new Date());
     await record(tx, app, actor, "WITHDRAW", "WITHDRAWN", app.currentNodeSeq);
-    await notify(tx, app.id, recipients.map(({ assigneeId }) => assigneeId), "WITHDRAWN", "withdraw", app.type);
+    await queue(app.id, recipients.map(({ assigneeId }) => assigneeId), "WITHDRAWN", "withdraw", app.type);
   });
 }

@@ -1,6 +1,6 @@
 # 企业审批系统
 
-Next.js 15 App Router、TypeScript、Tailwind CSS、Prisma 与 MySQL 8.0 组成全栈单体。当前版本提供账号注册、个人资料、会话，以及管理员对部门、用户、角色和数据访问权限的管理。
+Next.js 15 App Router、TypeScript、Tailwind CSS、Prisma 与 MySQL 8.0 组成全栈单体。支持差旅、采购、报销和自定义审批，以及组织权限、附件、查询统计和通知。Android 客户端通过 Capacitor 连接已运行的服务。
 
 参阅[原始设计文档](docs/设计文档.md)、[代码结构](docs/code-structure.md)和[开发里程碑](docs/milestones.md)。
 
@@ -23,6 +23,8 @@ npm run db:seed
 npm run dev
 ```
 
+`npm.cmd run dev` 会在启动前自动生成 Prisma Client。
+
 访问 [首页](http://localhost:3000) 和 [数据库就绪检查](http://localhost:3000/api/health)。部门表可读时返回 HTTP 200 和 `{"status":"ready"}`，否则返回 503。重复运行种子应仍是 3 个部门、5 种角色。运行 `npm run typecheck` 和 `npm run build` 检查生产构建。
 
 ## 初始化首个管理员
@@ -36,6 +38,22 @@ npm.cmd run db:bootstrap-admin
 访问 [登录页](http://localhost:3000/login) 进入组织管理。注册时选的部门是申请加入的部门，管理员确认时决定实际归属，并授予默认员工角色。待确认账号可以登录查看资料。企业范围查询、部门统计、申请正文和票据分别授权，授予管理员角色不会附带这些数据权限。
 
 开发或演示时可使用本地 HTTP。生产反向代理部署使用 HTTPS，设置与浏览器访问地址一致的 `APP_ORIGIN`，例如 `https://approval.example.org`，省略末尾斜杠。生产会话 Cookie 默认启用 Secure。Compose 示例为本地 HTTP 演示，通过变量关闭 Secure。
+
+## 邮件与 Android 启动
+
+Compose 在容器内通过 `mailpit:1025` 投递测试邮件，本机收件箱为 `http://127.0.0.1:8025`。如用 `npm.cmd run dev` 启动 Web，可单独运行 `docker compose --env-file .env -f docker/docker-compose.yml up -d mailpit`，并在 `.env` 中设置 `SMTP_HOST=127.0.0.1` 和 `SMTP_PORT=1025`。真实邮箱使用实际 SMTP 服务的地址、端口、发件人 `SMTP_FROM` 和所需的认证变量 `SMTP_USER`、`SMTP_PASSWORD`。根据邮件服务配置 `SMTP_SECURE` 或 `SMTP_REQUIRE_TLS`。邮件中的跳转地址由 `APP_ORIGIN` 决定。
+
+打包 Android 需要 JDK 21 和 Android SDK 35。HTTPS 部署使用部署地址。本地真机调试时，手机和电脑需能在同一局域网内访问，先用 `npm.cmd run dev -- --hostname 0.0.0.0` 启动 Web，浏览器和 APK 使用同一个电脑局域网地址。若设置了 `APP_ORIGIN`，使用同一地址并重启 Web 服务。
+
+```powershell
+$env:MOBILE_SERVER_URL = 'http://192.168.1.42:3000'
+npm.cmd run mobile:sync
+Push-Location android
+.\gradlew.bat assembleDebug
+Pop-Location
+```
+
+将示例地址替换成手机可访问的服务地址。可以用 `npm.cmd run mobile:open` 打开 Android Studio，生成的调试 APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。服务地址变化后需重新同步并打包。
 
 ## 本地升级与自动化测试
 

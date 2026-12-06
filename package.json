@@ -6,7 +6,7 @@
     "node": ">=22.13.0 <23"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "prisma generate && next dev",
     "build": "prisma generate && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -14,12 +14,18 @@
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --experimental-strip-types prisma/seed.ts",
-    "db:bootstrap-admin": "node --experimental-strip-types prisma/bootstrap-admin.ts"
+    "db:bootstrap-admin": "node --experimental-strip-types prisma/bootstrap-admin.ts",
+    "mobile:sync": "cap sync android",
+    "mobile:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/camera": "^7.0.5",
+    "@capacitor/core": "^7.6.11",
     "@prisma/client": "6.19.x",
     "bcryptjs": "^3.0.3",
     "next": "15.5.x",
+    "nodemailer": "^7.0.13",
     "react": "19.x",
     "react-dom": "19.x",
     "react-hook-form": "7.68.0",
@@ -27,7 +33,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@types/node": "22.x",
+    "@types/nodemailer": "^7.0.12",
     "@types/react": "19.x",
     "@types/react-dom": "19.x",
     "autoprefixer": "10.x",

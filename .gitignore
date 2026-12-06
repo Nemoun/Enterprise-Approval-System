@@ -1,17 +1,30 @@
+# 依赖与 Web 构建产物
 node_modules/
 .next/
 out/
 dist/
 *.tsbuildinfo
+
+# 本地环境变量，保留示例配置
 .env*
 !.env.example
+
+# 本地上传文件与日志
 uploads/
 *.log
+
+# 测试报告与覆盖率
 coverage/
 playwright-report/
 test-results/
+
+# Android 本地配置与构建产物
 android/.gradle/
 android/local.properties
 android/**/build/
+
+# 操作系统生成的文件
 .DS_Store
+
+# PDF 文档
 *.[pP][dD][fF]

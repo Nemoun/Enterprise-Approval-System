@@ -44,7 +44,7 @@
 | 应用迁移 | 确认目标开发库后执行 `npm.cmd run db:migrate` |
 | 初始化部门和角色 | `npm.cmd run db:seed`，初始字典应为 3 个部门、5 种角色 |
 | 首次初始化管理员 | 迁移和种子完成后，临时配置 BOOTSTRAP_ADMIN_PASSWORD 并执行 `npm.cmd run db:bootstrap-admin` |
-| 日常启动 | MySQL 运行时执行 `npm.cmd run dev` |
+| 日常启动 | MySQL 运行时执行 `npm.cmd run dev`，启动前自动生成 Prisma Client |
 | 类型检查与生产构建 | `npm.cmd run typecheck`、`npm.cmd run build` |
 | 启动冒烟 | 首页显示“企业审批系统”，`/api/health` 返回 HTTP 200 和 `{"status":"ready"}` |
 

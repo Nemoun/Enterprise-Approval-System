@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AccountForm } from "@/components/accounts/AccountForm";
 import { UploadForm } from "@/components/finance/UploadForm";
-import { displayBudget } from "@/components/travel/views";
+import { displayBudget, displayTime } from "@/components/travel/views";
 import type { applicationDetail } from "@/lib/services/applications";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof applicationDetail>>>;
@@ -62,7 +62,12 @@ export function BusinessDetails({ application, editable }: { application: Detail
   return <section className="account-panel space-y-4">
     <h2 className="text-lg font-semibold">报销明细</h2>
     <p className="whitespace-pre-wrap break-words">{expense.description}</p>
-    <p>合计金额 {displayBudget(application.totalAmountCents)}</p>
+    <dl className="grid gap-3 text-sm sm:grid-cols-2">
+      <div><dt className="text-slate-600">报销人</dt><dd>{application.applicantName}</dd></div>
+      <div><dt className="text-slate-600">所属部门</dt><dd>{application.departmentName}</dd></div>
+      <div><dt className="text-slate-600">提交时间（北京时间）</dt><dd>{application.submittedAt ? displayTime(application.submittedAt) : "待提交"}</dd></div>
+      <div><dt className="text-slate-600">合计金额</dt><dd>{displayBudget(application.totalAmountCents)}</dd></div>
+    </dl>
     {expense.linkedApplication && <Link href={`/applications/${expense.linkedApplication.id}`} className="inline-block text-teal-800 underline">
       查看关联申请 · {expense.linkedApplication.title} · {expense.linkedApplication.applicationNo}
     </Link>}

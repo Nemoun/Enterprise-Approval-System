@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { budget, formatCents, toCents } from "@/lib/schemas/travel";
 import { AccountForm } from "@/components/accounts/AccountForm";
 import type { FinanceDraft } from "@/lib/schemas/finance";
 
@@ -29,12 +30,12 @@ const emptyQuote = { supplierName: "", quoteDate: "", quoteAmount: "", detail: "
 const emptyExpense = { typeId: "", occurredDate: "", purpose: "", amount: "", noReceipt: false, noReceiptReason: "" };
 const value = (data: FormData, name: string) => String(data.get(name) ?? "");
 
-function Money({ name, label, initial, optional, positive }: {
-  name: string; label: string; initial?: string; optional?: boolean; positive?: boolean;
+function Money({ name, label, initial, optional, positive, onChange }: {
+  name: string; label: string; initial?: string; optional?: boolean; positive?: boolean; onChange?: (amount: string) => void;
 }) {
   return <label className="account-field">{label}
     <input name={name} type="number" min={positive ? "0.01" : "0"} max="9999999999.99" step="0.01"
-      inputMode="decimal" required={!optional} defaultValue={initial} />
+      inputMode="decimal" required={!optional} defaultValue={initial} onChange={onChange ? (event) => onChange(event.target.value) : undefined} />
   </label>;
 }
 
@@ -122,6 +123,11 @@ export function ExpenseForm({ id, initial, types, sources }: {
   id?: string; initial?: Extract<FinanceDraft, { type: "EXPENSE" }>; types: Option[]; sources: Source[];
 }) {
   const items = useRows<ExpenseItem>(initial?.items ?? [emptyExpense, emptyExpense, emptyExpense], emptyExpense, 50);
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const total = items.rows.reduce((sum, { key, value }) => {
+    const amount = budget.safeParse(amounts[key] ?? value.amount);
+    return amount.success ? sum + toCents(amount.data) : sum;
+  }, 0n);
 
   function encode(data: FormData) {
     return {
@@ -146,7 +152,9 @@ export function ExpenseForm({ id, initial, types, sources }: {
       </select>
     </label>
     <section className="space-y-3">
-      <h2 className="text-lg font-semibold">费用明细</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">费用明细</h2>
+        <output aria-live="polite" className="rounded-lg bg-teal-50 px-3 py-2 font-semibold text-teal-900">实时合计 ¥{formatCents(total)}</output>
+      </div>
       <p className="text-sm text-slate-600">保存草稿后可给每条明细上传票据，或勾选无票并填写原因。</p>
       {items.rows.map(({ key, value: item }, index) => <div key={key} className="space-y-2 rounded-lg border p-3">
         <RowTools label={`费用 ${index + 1}`} onRemove={() => items.remove(key)} />
@@ -156,7 +164,8 @@ export function ExpenseForm({ id, initial, types, sources }: {
           </select></label>
           <DateField name={`item.${key}.date`} label="发生日期" initial={item.occurredDate} />
           <label className="account-field">用途<input name={`item.${key}.purpose`} maxLength={255} required defaultValue={item.purpose} /></label>
-          <Money name={`item.${key}.amount`} label="金额（元）" initial={item.amount} positive />
+          <Money name={`item.${key}.amount`} label="金额（元）" initial={item.amount} positive
+            onChange={(amount) => setAmounts((previous) => ({ ...previous, [key]: amount }))} />
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name={`item.${key}.noReceipt`} defaultChecked={item.noReceipt} />无票支出</label>
         <label className="account-field">无票原因<input name={`item.${key}.reason`} maxLength={255} defaultValue={item.noReceiptReason} /></label>

@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { HttpError } from "@/lib/http";
+import { emitChange } from "@/lib/services/events";
 import { applicationLabels } from "@/lib/schemas/finance";
 import type { ApplicationType } from "@/lib/schemas/finance";
 
@@ -12,14 +13,21 @@ const notificationTitles = {
   WITHDRAWN: "{type}申请已撤回",
 };
 
-export function notify(tx: Prisma.TransactionClient, applicationId: bigint, users: bigint[], type: keyof typeof notificationTitles, key: string, applicationType: string) {
-  if (users.length === 0) return;
-  return tx.notification.createMany({
-    data: [...new Set(users)].map((userId) => ({
-      userId, applicationId, type, title: notificationTitles[type].replace("{type}", applicationLabels[applicationType as ApplicationType] ?? ""), eventKey: `${applicationId}:${key}`,
-    })),
-    skipDuplicates: true,
+export type NotificationEvent = { userId: bigint; applicationId: bigint; title: string; type: keyof typeof notificationTitles };
+
+export async function notify(tx: Prisma.TransactionClient, applicationId: bigint, users: bigint[], type: NotificationEvent["type"], key: string, applicationType: string): Promise<NotificationEvent[]> {
+  if (!users.length) return [];
+  const eventKey = `${applicationId}:${key}`;
+  // Workflow transactions serialize events for the same application.
+  const existing = await tx.notification.findMany({
+    where: { userId: { in: users }, eventKey }, select: { userId: true },
   });
+  const notified = new Set(existing.map(({ userId }) => userId));
+  const title = notificationTitles[type].replace("{type}", applicationLabels[applicationType as ApplicationType] ?? "");
+  const fresh = [...new Set(users)].filter((userId) => !notified.has(userId))
+    .map((userId) => ({ userId, applicationId, type, title }));
+  if (fresh.length) await tx.notification.createMany({ data: fresh.map((event) => ({ ...event, eventKey })) });
+  return fresh;
 }
 
 export async function notifications(userId: string, page: number) {
@@ -36,6 +44,7 @@ export async function notifications(userId: string, page: number) {
 export async function markRead(userId: string, id: string) {
   const where = { id: BigInt(id), userId: BigInt(userId) };
   const result = await db.notification.updateMany({ where: { ...where, isRead: false }, data: { isRead: true, readAt: new Date() } });
+  if (result.count) emitChange(userId);
   if (!result.count && !await db.notification.findFirst({ where, select: { id: true } })) {
     throw new HttpError(404, "NOT_FOUND", "通知不存在。");
   }
